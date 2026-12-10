@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0a0b">
+<title>SweetDollaTatts · Essai de flash</title>
+<meta name="description" content="Essaie les flashs de SweetDollaTatts (Bigg Studio) en direct sur ta peau avec la caméra de ton téléphone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--encre:#ff2e7e;--vert:#36d399;--fond:#0b0a0b;--papier:#f1ebe0;--texte:#f6f1ea}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--fond);color:var(--texte);font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#vid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+header{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 34px 16px;background:linear-gradient(#000b,#0000);display:flex;align-items:flex-start;gap:10px;pointer-events:none}
+.brand{flex:1;line-height:1}
+.brand b{display:block;font:400 30px/1 "Pirata One",serif}
+.brand span{font-size:13px;opacity:.8;letter-spacing:.02em}
+.chip{pointer-events:auto;background:#ffffff24;color:var(--texte);border:0;border-radius:18px;height:36px;padding:0 13px;font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--texte);color:var(--fond)}
+#status{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 62px);transform:translateX(-50%);background:#000b;padding:7px 13px 7px 11px;border-radius:18px;font-size:13px;white-space:nowrap;pointer-events:none;display:flex;align-items:center;gap:8px}
+#status i{width:8px;height:8px;border-radius:50%;background:#888;flex:none}
+#status.ok i{background:var(--vert);box-shadow:0 0 8px var(--vert)}
+#status.wait i{background:#f5b301}
+footer{position:fixed;left:0;right:0;bottom:0;padding:40px 0 calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(#0000,#000d 32%)}
+.sliders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 16px 8px}
+.sliders label{font-size:12px;opacity:.85;display:grid;gap:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:#fff5;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--texte);margin-top:-9.5px;border:3px solid var(--encre)}
+input[type=range]::-moz-range-track{height:3px;background:#fff5}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--texte);border:3px solid var(--encre)}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:4px 16px 12px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:0 0 64px;height:64px;border-radius:12px;border:2px solid transparent;background:var(--papier);padding:5px;cursor:pointer}
+.strip button img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.strip button.on{border-color:var(--encre);box-shadow:0 0 0 2px var(--fond) inset}
+.strip .add{background:#ffffff1a;color:var(--texte);font-size:28px;line-height:1;border:1.5px dashed #fff8}
+.main{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 16px}
+.ghost{justify-self:start;background:#ffffff24;color:var(--texte);border:0;border-radius:22px;height:44px;padding:0 16px;font:600 14px Inter,sans-serif;cursor:pointer}
+.main .ghost:last-child{justify-self:end}
+.ghost.on{background:var(--texte);color:var(--fond)}
+.shutter{width:74px;height:74px;border-radius:50%;border:4px solid var(--texte);background:var(--encre);box-shadow:0 0 0 4px var(--fond) inset;cursor:pointer}
+.shutter:active{transform:scale(.94)}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:24px max(6vw,16px);background:#0b0a0bf0;z-index:5;text-align:center;overflow-y:auto}
+.card{max-width:420px;width:100%;display:grid;gap:12px;justify-items:center}
+.card h1{font:400 clamp(44px,13vw,68px)/.95 "Pirata One",serif;margin:0}
+.card h1 small{display:block;font:600 14px/1.6 Inter,sans-serif;letter-spacing:.04em;opacity:.75;margin-top:6px}
+.card p{margin:0 0 6px;opacity:.85;max-width:33ch}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:340px;margin:4px 0 10px}
+.steps div{background:#ffffff12;border-radius:12px;padding:10px 6px;font-size:12px;line-height:1.3}
+.steps b{display:block;font:400 22px/1 "Pirata One",serif;color:var(--encre);margin-bottom:4px}
+.btn{display:block;width:100%;max-width:320px;height:52px;border-radius:26px;border:0;font:600 16px/52px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn.prim{background:var(--encre);color:#fff}
+.btn.sec{background:#ffffff1f;color:var(--texte)}
+.err{color:#ffb3c9;font-size:14px}
+#result img{max-width:100%;max-height:50vh;border-radius:14px;display:block}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<video id="vid" playsinline muted autoplay></video>
+
+<header>
+  <div class="brand"><b id="artiste"></b><span id="studio"></span></div>
+  <button class="chip" id="bw" title="Noir et gris">N&amp;G</button>
+  <button class="chip" id="flip" title="Changer de caméra">↺</button>
+</header>
+<div id="status" hidden><i></i><span id="statusTxt"></span></div>
+
+<footer>
+  <div class="sliders">
+    <label>Taille<input id="sz" type="range" min="30" max="900" value="260"></label>
+    <label>Rotation<input id="rot" type="range" min="-180" max="180" value="0"></label>
+    <label>Galbe<input id="gal" type="range" min="0" max="100" value="70"></label>
+    <label>Encre<input id="op" type="range" min="30" max="100" value="90"></label>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="main">
+    <button class="ghost" id="freeze">Figer</button>
+    <button class="shutter" id="shoot" aria-label="Prendre la photo"></button>
+    <button class="ghost on" id="track">Suivi</button>
+  </div>
+</footer>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1 id="startTitle"></h1>
+    <p>Essaie mes flashs en direct sur ta peau, avant de te faire tatouer.</p>
+    <div class="steps">
+      <div><b>1</b>Choisis un flash</div>
+      <div><b>2</b>Filme la zone : bras, jambe, torse…</div>
+      <div><b>3</b>Pose le flash, il s’accroche au corps</div>
+    </div>
+    <button class="btn prim" id="goCam">Ouvrir la caméra</button>
+    <button class="btn sec" id="goPhoto">Utiliser une photo</button>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<div id="result" class="overlay" hidden>
+  <div class="card">
+    <img id="shot" alt="Ton essai de flash">
+    <button class="btn prim" id="share">Partager</button>
+    <a class="btn sec" id="book" target="_blank" rel="noopener" hidden>Réserver ce flash</a>
+    <a class="btn sec" id="save" download="essai-flash.jpg">Enregistrer</a>
+    <button class="btn sec" id="close">Continuer</button>
+  </div>
+</div>
+
+<input type="file" id="fileFlash" accept="image/*" multiple hidden>
+<input type="file" id="filePhoto" accept="image/*" hidden>
+
+<script src="config.js"></script>
+
+<script>
+{
+/* Réglages : voir config.js */
+const CONFIG = Object.assign({
+  artiste: "", studio: "", insta: "", reserver: "", importClient: false,
+  mediapipe: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
+  modelePose: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+  modeleMain: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+  modelePeau: "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite"
+}, window.FLASH_CONFIG || {});
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), vid = $('vid');
+const sign = [CONFIG.artiste, CONFIG.studio, CONFIG.insta].filter(Boolean).join('  ·  ');
+$('artiste').textContent = CONFIG.artiste;
+$('studio').textContent = CONFIG.studio;
+$('startTitle').textContent = CONFIG.artiste;
+const small = document.createElement('small'); small.textContent = CONFIG.studio; $('startTitle').append(small);
+if (CONFIG.reserver.startsWith('https://')) { $('book').href = CONFIG.reserver; $('book').hidden = false; }
+
+/* ---------- Catalogue : Supabase si configuré, sinon dossier flashs/ ---------- */
+let list = [];
+async function loadCatalogue() {
+  try {
+    const r = await fetch('flashs.json?t=' + Date.now(), { cache: 'no-store' });
+    const data = await r.json();
+    list = data.filter(f => f.visible !== false).map(f => ({ nom: f.nom, src: f.src }));
+  } catch (e) { list = []; }
+  renderStrip(); if (list.length) pick(0);
+}
+
+/* ---------- État ---------- */
+const tat = { img: null, gray: null, x: 0, y: 0, s: 260, r: 0 };
+let W = 0, H = 0, dpr = 1, op = .9, gal = 70, bw = false, face = 'environment', stream = null;
+let bg = null, frozen = false, active = -1, showBox = false;
+let hl = null, pl = null, trackOn = true, anchor = null, local = null, lastVT = -1;
+const oc = document.createElement('canvas'), octx = oc.getContext('2d');
+const wc = document.createElement('canvas'), wctx = wc.getContext('2d');
+const fl = document.createElement('canvas'), fctx = fl.getContext('2d');
+
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  const oW = W || innerWidth, oH = H || innerHeight;
+  W = innerWidth; H = innerHeight; cv.width = fl.width = W * dpr; cv.height = fl.height = H * dpr;
+  if (tat.x) { tat.x *= W / oW; tat.y *= H / oH; } else { tat.x = W / 2; tat.y = H * .42; tat.s = Math.min(W, H) * .5; }
+  $('sz').max = Math.round(Math.max(W, H) * 1.2); syncSliders();
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- Image source → écran ---------- */
+function srcInfo() {
+  if (bg) return { el: bg, w: bg.width, h: bg.height, m: false };
+  if (vid.readyState >= 2) return { el: vid, w: vid.videoWidth, h: vid.videoHeight, m: face === 'user' };
+  return null;
+}
+function mapper(si) {
+  const k = Math.max(W / si.w, H / si.h), ox = (W - si.w * k) / 2, oy = (H - si.h * k) / 2;
+  return p => { const x = p.x * si.w * k + ox; return { x: si.m ? W - x : x, y: p.y * si.h * k + oy }; };
+}
+function cover(si) {
+  const k = Math.max(W / si.w, H / si.h), w = si.w * k, h = si.h * k;
+  ctx.save(); if (si.m) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(si.el, (W - w) / 2, (H - h) / 2, w, h); ctx.restore();
+}
+
+/* ---------- Moteur de suivi : corps entier (Pose) + gros plan main (Hand) ---------- */
+const ZONES = {
+  'avant-bras-d': { nom: 'Avant-bras droit', a: 14, b: 16, k: .17 }, 'avant-bras-g': { nom: 'Avant-bras gauche', a: 13, b: 15, k: .17 },
+  'bras-d': { nom: 'Bras droit', a: 12, b: 14, k: .2 }, 'bras-g': { nom: 'Bras gauche', a: 11, b: 13, k: .2 },
+  'main-d': { nom: 'Main droite', a: 16, b: 20, k: .5, main: true }, 'main-g': { nom: 'Main gauche', a: 15, b: 19, k: .5, main: true },
+  'main-gp': { nom: 'Dos de la main', gp: true, main: true }, 'avant-bras-gp': { nom: 'Poignet / avant-bras', gp: true },
+  'torse': { nom: 'Torse / dos', torse: true },
+  'cuisse-d': { nom: 'Cuisse droite', a: 24, b: 26, k: .24 }, 'cuisse-g': { nom: 'Cuisse gauche', a: 23, b: 25, k: .24 },
+  'mollet-d': { nom: 'Mollet droit', a: 26, b: 28, k: .18 }, 'mollet-g': { nom: 'Mollet gauche', a: 25, b: 27, k: .18 }
+};
+class OE { // filtre « One Euro » : lisse sans retard quand ça bouge vite
+  constructor(mc = 1.2, b = .006) { this.mc = mc; this.b = b; this.x = null; this.dx = 0; this.t = 0; }
+  f(x, t) {
+    if (this.x === null) { this.x = x; this.t = t; return x; }
+    const dt = Math.max(.001, (t - this.t) / 1000); this.t = t;
+    const al = c => { const r = 2 * Math.PI * c * dt; return r / (r + 1); };
+    this.dx += al(1) * ((x - this.x) / dt - this.dx);
+    this.x += al(this.mc + this.b * Math.abs(this.dx)) * (x - this.x); return this.x;
+  }
+}
+let P = null, poseF = [], poseSeen = 0, handA = null, handF = [], handSeen = 0;
+let zone = null, lastAnchor = null, frameN = 0;
+const ok = p => p && p.v > .5, mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, v: Math.min(p.v, q.v) });
+const fresh = t => (frozen || bg) ? t > 0 : performance.now() - t < 700;
+function resetTracking() { P = null; poseF = []; handA = null; handF = []; poseSeen = handSeen = 0; zone = null; local = null; anchor = lastAnchor = null; maskOK = false; }
+
+function onPose(lm, si, t) {
+  const m = mapper(si);
+  P = lm.map((p, i) => {
+    const s = m(p), f = poseF[i] || (poseF[i] = [new OE(), new OE()]);
+    return { x: f[0].f(s.x, t), y: f[1].f(s.y, t), v: p.visibility ?? 1 };
+  });
+  poseSeen = t;
+}
+function onHand(lm, si, t) {
+  const m = mapper(si);
+  handA = [0, 5, 9, 17].map((i, k) => {
+    const p = m(lm[i]), f = handF[k] || (handF[k] = [new OE(), new OE()]);
+    return { x: f[0].f(p.x, t), y: f[1].f(p.y, t), v: 1 };
+  });
+  handSeen = t;
+}
+function zoneAnchor(id) {
+  const z = ZONES[id]; let A, B, R, Wd;
+  if (z.gp) { // gros plan : repères de la main
+    if (!handA || !fresh(handSeen)) return null;
+    const [w, i5, m9, p17] = handA, L = Math.hypot(m9.x - w.x, m9.y - w.y), pw = Math.hypot(p17.x - i5.x, p17.y - i5.y);
+    if (L < 12) return null;
+    if (z.main) { A = w; B = m9; R = pw * 1.1; Wd = pw * .95; }
+    else { A = { x: w.x + (w.x - m9.x) * 1.8, y: w.y + (w.y - m9.y) * 1.8 }; B = w; R = .42 * L; }
+  } else if (!P || !fresh(poseSeen)) return null;
+  else if (z.torse) {
+    const s1 = P[11], s2 = P[12]; if (!ok(s1) || !ok(s2)) return null;
+    A = mid(s1, s2); const sw = Math.hypot(s2.x - s1.x, s2.y - s1.y);
+    if (ok(P[23]) && ok(P[24])) B = mid(P[23], P[24]);
+    else { let nx = -(s2.y - s1.y), ny = s2.x - s1.x; if (ny < 0) { nx = -nx; ny = -ny; } const n = Math.hypot(nx, ny) || 1; B = { x: A.x + nx / n * sw * 1.3, y: A.y + ny / n * sw * 1.3 }; }
+    R = .55 * sw;
+  } else { A = P[z.a]; B = P[z.b]; if (!ok(A) || !ok(B)) return null; if (z.main) { const pw = Math.hypot(P[z.a + 2].x - P[z.a + 6].x, P[z.a + 2].y - P[z.a + 6].y); Wd = Math.max(pw, .5 * Math.hypot(B.x - A.x, B.y - A.y)); } }
+  const L = Math.hypot(B.x - A.x, B.y - A.y); if (L < 10) return null;
+  R = R || z.k * L;
+  return { x: A.x, y: A.y, ang: Math.atan2(A.y - B.y, A.x - B.x) + Math.PI / 2, L, R, A, B, torse: !!z.torse, main: !!z.main, fitW: Wd || 1.7 * R };
+}
+function segScore(p, an) {
+  const dx = an.B.x - an.A.x, dy = an.B.y - an.A.y, l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - an.A.x) * dx + (p.y - an.A.y) * dy) / l2));
+  return Math.hypot(p.x - an.A.x - t * dx, p.y - an.A.y - t * dy) / (an.R * (an.torse ? .7 : 1)); // les membres passent avant le torse
+}
+// accroche le flash à la partie du corps la plus proche de l'endroit où il est posé
+function attach(initial) {
+  if (!trackOn) return;
+  let best = null, bs = Infinity;
+  for (const id in ZONES) { const an = zoneAnchor(id); if (!an) continue; const sc = segScore(tat, an); if (sc < bs) { bs = sc; best = id; } }
+  if (best) {
+    const changed = best !== zone; zone = best; const an = zoneAnchor(best);
+    if (initial) { const c = { x: (an.A.x + an.B.x) / 2, y: (an.A.y + an.B.y) / 2 }; tat.x = c.x; tat.y = c.y; }
+    if (changed && tat.img) fit(an);
+    toLocal(an); syncSliders(); lastAnchor = an; return;
+  }
+}
+// ajuste le flash à la zone : il doit tenir dans la peau visible (largeur × longueur du membre),
+// dans le sens où il est le plus grand, haut du dessin vers la main pour bras et mains, vers la tête ailleurs
+function fit(an) {
+  const ar = tat.img.width / tat.img.height;
+  const across = an.main ? an.fitW : an.torse ? 1.7 * an.R : 1.5 * an.R;   // largeur de peau visible
+  const along = (an.main ? .9 : an.torse ? .75 : .8) * an.L;                // longueur utilisable
+  const wStraight = Math.min(across, along * ar);   // dessin droit : sa largeur en travers du membre
+  const wTurned = Math.min(along, across * ar);     // dessin tourné : sa largeur le long du membre
+  const turned = wTurned > wStraight * 1.15;
+  const distal = an.main || /avant-bras/.test(zone);
+  tat.s = (turned ? wTurned : wStraight) * .92;
+  tat.r = an.ang + (turned ? Math.PI / 2 : 0) + (distal && !turned ? Math.PI : 0);
+}
+function toLocal(an) {
+  if (!an) return;
+  const c = Math.cos(an.ang), s = Math.sin(an.ang), dx = tat.x - an.x, dy = tat.y - an.y;
+  local = { x: (dx * c + dy * s) / an.L, y: (-dx * s + dy * c) / an.L, r: tat.r - an.ang, s: tat.s / an.L };
+}
+function fromLocal(an) {
+  const c = Math.cos(an.ang), s = Math.sin(an.ang), L = an.L;
+  tat.x = an.x + (local.x * c - local.y * s) * L;
+  tat.y = an.y + (local.x * s + local.y * c) * L;
+  tat.r = an.ang + local.r; tat.s = local.s * L; syncSliders();
+}
+function updateAnchor() {
+  if (!trackOn) { anchor = null; return; }
+  if (!zone && (P || handA)) attach(true);
+  anchor = zone ? zoneAnchor(zone) : null;
+  if (anchor) { lastAnchor = anchor; if (!pts.size && local) fromLocal(anchor); }
+}
+const tracking = () => !!anchor;
+
+/* ---------- Détourage de la peau (segmentation : l'encre ne va que sur la peau) ---------- */
+const mc = document.createElement('canvas'), mctx = mc.getContext('2d'); let mImg = null, maskOK = false, seg = null;
+function storeSkin(m) {
+  const w = m.width, h = m.height, c = m.getAsUint8Array();
+  if (mc.width !== w || mc.height !== h || !mImg) { mc.width = w; mc.height = h; mImg = mctx.createImageData(w, h); }
+  const d = mImg.data;
+  for (let i = 0, j = 3; i < c.length; i++, j += 4) d[j] = (c[i] === 2 || c[i] === 3) ? 255 : 0; // 2 peau du corps, 3 peau du visage
+  let n = 0; for (let i = 0; i < c.length; i++) if (c[i] === 2 || c[i] === 3) n++;
+  mctx.putImageData(mImg, 0, 0); maskOK = n > c.length * .01; // pas de peau vue : on ne découpe pas
+}
+
+function detect(si) {
+  if (!trackOn || !si || (!pl && !hl && !seg)) return;
+  if (si.el === vid) { if (frozen || vid.currentTime === lastVT) return; lastVT = vid.currentTime; }
+  else if (si.el.__done) return;
+  const t = performance.now(), photo = si.el !== vid, n = frameN++;
+  try {
+    // une image sur deux : la peau ; l'autre : le corps ou la main
+    if (seg && (photo || n % 2 === 1)) {
+      const r = seg.segmentForVideo(si.el, t);
+      if (r.categoryMask) storeSkin(r.categoryMask);
+      if (r.close) r.close();
+      if (!photo) return;
+    }
+    let found = false;
+    const handClose = fresh(handSeen) && !fresh(poseSeen);
+    if (pl && (photo || !hl || !handClose || n % 4 === 0)) {
+      const r = pl.detectForVideo(si.el, t + 1);
+      if (r.landmarks && r.landmarks[0]) { onPose(r.landmarks[0], si, t); found = true; }
+      if (r.close) r.close();
+    }
+    if (hl && (photo || !found || fresh(handSeen))) {
+      const r = hl.detectForVideo(si.el, t + 2);
+      if (r.landmarks && r.landmarks[0]) onHand(r.landmarks[0], si, t);
+    }
+  } catch (e) {}
+  if (photo) si.el.__done = true;
+}
+
+/* ---------- Rendu ---------- */
+function drawFlash(withBox) {
+  const img = bw ? tat.gray : tat.img; if (!img) return;
+  const w = tat.s, h = tat.s * img.height / img.width;
+  const an = trackOn ? (anchor || ((frozen || bg) ? lastAnchor : null)) : null;
+  const armAng = an ? an.ang : tat.r;
+  const Rc = gal < 3 ? 0 : an ? an.R * 70 / gal : .55 * tat.s * 100 / gal;
+  fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'source-over'; fctx.globalAlpha = 1;
+  fctx.clearRect(0, 0, fl.width, fl.height);
+  fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.translate(tat.x, tat.y);
+  if (!Rc) {
+    fctx.rotate(tat.r); fctx.drawImage(img, -w / 2, -h / 2, w, h);
+  } else {
+    // aplatit le dessin dans l'axe du membre, puis l'enroule sur un cylindre
+    const D = Math.hypot(w, h), Dp = Math.min(1400, Math.ceil(D * dpr)), f = Dp / D;
+    if (oc.width !== Dp) { oc.width = Dp; oc.height = Dp; } else { octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, Dp, Dp); }
+    octx.setTransform(1, 0, 0, 1, Dp / 2, Dp / 2); octx.rotate(tat.r - armAng);
+    octx.drawImage(img, -w * f / 2, -h * f / 2, w * f, h * f);
+    const c = an && local ? Math.max(-.8 * Rc, Math.min(.8 * Rc, local.x * an.L)) : 0, c0 = Rc * Math.sin(c / Rc);
+    if (wc.width !== Dp) { wc.width = Dp; wc.height = Dp; } else wctx.clearRect(0, 0, Dp, Dp);
+    const N = 64, col = d => Math.round(Dp / 2 + d * f);
+    for (let i = 0; i < N; i++) {
+      const s0 = i * Dp / N, s1 = (i + 1) * Dp / N;
+      const t0 = (s0 / f - D / 2 + c) / Rc, t1 = (s1 / f - D / 2 + c) / Rc, tm = (t0 + t1) / 2;
+      if (Math.abs(tm) > 1.5) continue;
+      const x0 = col(Rc * Math.sin(Math.max(-1.57, Math.min(1.57, t0))) - c0), x1 = col(Rc * Math.sin(Math.max(-1.57, Math.min(1.57, t1))) - c0);
+      if (x1 <= x0) continue;
+      wctx.globalAlpha = .3 + .7 * Math.pow(Math.cos(tm), .6);
+      wctx.drawImage(oc, s0, 0, s1 - s0, Dp, x0, 0, x1 - x0, Dp);
+    }
+    fctx.rotate(armAng); fctx.drawImage(wc, -D / 2, -D / 2, D, D);
+  }
+  // détourage : l'encre ne se pose que sur la peau
+  const si = srcInfo();
+  if (trackOn && maskOK && si) {
+    const k = Math.max(W / si.w, H / si.h) * dpr, mw = si.w * k, mh = si.h * k;
+    fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'destination-in';
+    if (si.m) { fctx.translate(fl.width, 0); fctx.scale(-1, 1); }
+    fctx.drawImage(mc, (fl.width - mw) / 2, (fl.height - mh) / 2, mw, mh);
+    fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = op; ctx.drawImage(fl, 0, 0); ctx.restore();
+  if (withBox) {
+    ctx.save(); ctx.translate(tat.x, tat.y); ctx.rotate(tat.r);
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = '#ffffffb0'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12); ctx.restore();
+  }
+}
+function drawScene(withBox) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#1a1416'; ctx.fillRect(0, 0, W, H);
+  const si = srcInfo(); if (si) cover(si);
+  detect(si);
+  updateAnchor();
+  drawFlash(withBox);
+}
+let lastStatus = '';
+(function loop() { drawScene(showBox); updateStatus(); requestAnimationFrame(loop); })();
+
+function setStatus(cls, txt) {
+  const k = cls + txt; if (k === lastStatus) return; lastStatus = k;
+  $('status').className = cls; $('statusTxt').textContent = txt; $('status').hidden = !txt;
+}
+function updateStatus() {
+  if (!$('start').hidden) return;
+  if (!trackOn) return setStatus('', 'Suivi coupé : place le flash à la main');
+  if (!pl && !hl && !seg) return setStatus('wait', hlState);
+  if (frozen && lastAnchor) return setStatus('ok', 'Image figée : ajuste à deux doigts');
+  if (anchor) return setStatus('ok', 'Accroché : ' + ZONES[zone].nom);
+  if (zone) return setStatus('wait', 'Zone perdue : recadre le corps');
+  setStatus('wait', 'Cadre le corps ou la main');
+}
+
+/* ---------- Flashs ---------- */
+const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+function grayOf(img) {
+  const c = document.createElement('canvas'), k = Math.min(1, 1200 / Math.max(img.width, img.height));
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+  try {
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const l = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11; p[i] = p[i + 1] = p[i + 2] = l; }
+    x.putImageData(d, 0, 0);
+  } catch (e) {}
+  return c;
+}
+function renderStrip() {
+  const strip = $('strip'); strip.textContent = '';
+  list.forEach((f, i) => {
+    const b = document.createElement('button'); b.className = i === active ? 'on' : ''; b.title = f.nom || 'Flash';
+    const im = document.createElement('img'); im.src = f.src; im.alt = f.nom || 'Flash';
+    b.append(im); b.onclick = () => pick(i); strip.append(b);
+  });
+  if (!list.length) { const s = document.createElement('span'); s.style.cssText = 'opacity:.7;font-size:14px;padding:20px 0'; s.textContent = 'Les flashs arrivent bientôt.'; strip.append(s); }
+  if (!CONFIG.importClient) return;
+  const add = document.createElement('button'); add.className = 'add'; add.textContent = '+'; add.title = 'Importer un dessin';
+  add.onclick = () => $('fileFlash').click(); strip.append(add);
+}
+async function pick(i) {
+  active = i; renderStrip();
+  try { const im = await loadImg(list[i].src); tat.img = im; tat.gray = grayOf(im); } catch (e) { tat.img = tat.gray = null; }
+}
+$('fileFlash').onchange = e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  files.forEach(f => list.unshift({ nom: f.name, src: URL.createObjectURL(f) }));
+  pick(0); e.target.value = '';
+};
+loadCatalogue();
+$('bw').onclick = () => { bw = !bw; $('bw').classList.toggle('on', bw); };
+
+/* ---------- Suivi (MediaPipe) ---------- */
+let hlState = 'Chargement du moteur de suivi…', hlLoading = null;
+function initTracking() {
+  if (hlLoading) return hlLoading;
+  return hlLoading = (async () => {
+    try {
+      const V = await import(CONFIG.mediapipe + '/vision_bundle.mjs');
+      const fs = await V.FilesetResolver.forVisionTasks(CONFIG.mediapipe + '/wasm');
+      const mk = async (Cls, path, extra) => {
+        const o = d => ({ baseOptions: { modelAssetPath: path, delegate: d }, runningMode: 'VIDEO', ...extra });
+        try { return await Cls.createFromOptions(fs, o('GPU')); } catch (e) { return await Cls.createFromOptions(fs, o('CPU')); }
+      };
+      const [p, h, s3] = await Promise.allSettled([
+        mk(V.PoseLandmarker, CONFIG.modelePose, { numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 }),
+        mk(V.HandLandmarker, CONFIG.modeleMain, { numHands: 1, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 }),
+        mk(V.ImageSegmenter, CONFIG.modelePeau, { outputCategoryMask: true, outputConfidenceMasks: false })
+      ]);
+      if (s3.status === 'fulfilled') seg = s3.value;
+      if (p.status === 'fulfilled') pl = p.value;
+      if (h.status === 'fulfilled') hl = h.value;
+      if (!pl && !hl && !seg) throw new Error('aucun moteur');
+      if (bg) bg.__done = false;
+    } catch (e) {
+      hlState = 'Suivi indisponible : place le flash à la main';
+    }
+  })();
+}
+$('track').onclick = () => {
+  trackOn = !trackOn; $('track').classList.toggle('on', trackOn);
+  resetTracking(); if (trackOn && bg) bg.__done = false;
+};
+
+/* ---------- Caméra / photo ---------- */
+async function startCam() {
+  const err = $('err'); err.hidden = true;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    err.textContent = 'Caméra indisponible ici (la page doit être en https). Tu peux utiliser une photo.'; err.hidden = false; return;
+  }
+  try {
+    stream?.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: face }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    vid.srcObject = stream; await vid.play();
+    bg = null; resetTracking(); lastVT = -1; setFrozen(false); $('start').hidden = true; initTracking();
+  } catch (e) {
+    err.textContent = 'Accès à la caméra refusé. Autorise-la dans les réglages du navigateur, ou utilise une photo.'; err.hidden = false;
+  }
+}
+$('goCam').onclick = startCam;
+$('goPhoto').onclick = () => $('filePhoto').click();
+$('filePhoto').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = await loadImg(URL.createObjectURL(f));
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  c.getContext('2d').drawImage(im, 0, 0); bg = c; resetTracking();
+  stream?.getTracks().forEach(t => t.stop()); stream = null; frozen = false;
+  $('freeze').textContent = 'Photo'; $('freeze').classList.remove('on');
+  $('start').hidden = true; e.target.value = ''; initTracking();
+};
+$('flip').onclick = () => { face = face === 'environment' ? 'user' : 'environment'; if (stream || $('start').hidden) startCam(); };
+
+function setFrozen(v) {
+  frozen = v;
+  if (v && vid.readyState >= 2) {
+    const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight;
+    const x = c.getContext('2d'); if (face === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
+    x.drawImage(vid, 0, 0); c.__done = true; bg = c;
+  } else if (!v && stream) { bg = null; lastVT = -1; }
+  $('freeze').textContent = v ? 'Reprendre' : 'Figer'; $('freeze').classList.toggle('on', v);
+}
+$('freeze').onclick = () => { if (!stream) { $('filePhoto').click(); return; } setFrozen(!frozen); };
+
+/* ---------- Gestes ---------- */
+const pts = new Map(); let g0 = null;
+const snap = () => ({ p: [...pts.values()].map(o => ({ ...o })), t: { ...tat } });
+const afterEdit = () => { const an = anchor || lastAnchor; if (an && trackOn && zone) toLocal(an); syncSliders(); };
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); g0 = snap(); showBox = true; });
+cv.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId) || !g0) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const p = [...pts.values()], q = g0.p;
+  if (p.length === 1 && q.length === 1) { tat.x = g0.t.x + p[0].x - q[0].x; tat.y = g0.t.y + p[0].y - q[0].y; }
+  else if (p.length >= 2 && q.length >= 2) {
+    const d0 = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y) || 1, d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y);
+    tat.s = Math.max(30, Math.min(+$('sz').max, g0.t.s * d / d0));
+    tat.r = g0.t.r + Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x) - Math.atan2(q[1].y - q[0].y, q[1].x - q[0].x);
+    tat.x = g0.t.x + (p[0].x + p[1].x - q[0].x - q[1].x) / 2; tat.y = g0.t.y + (p[0].y + p[1].y - q[0].y - q[1].y) / 2;
+  }
+  afterEdit();
+});
+const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); g0 = snap(); if (!pts.size) { showBox = false; attach(false); } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.shiftKey) tat.r += e.deltaY * .003; else tat.s = Math.max(30, tat.s * (1 - e.deltaY * .0015));
+  afterEdit();
+}, { passive: false });
+
+function syncSliders() {
+  $('sz').value = Math.round(tat.s);
+  let d = Math.round(tat.r * 180 / Math.PI); d = ((d % 360) + 540) % 360 - 180; $('rot').value = d;
+}
+$('sz').oninput = e => { tat.s = +e.target.value; afterEdit(); };
+$('rot').oninput = e => { tat.r = +e.target.value * Math.PI / 180; afterEdit(); };
+$('gal').oninput = e => gal = +e.target.value;
+$('op').oninput = e => op = e.target.value / 100;
+
+/* ---------- Photo finale ---------- */
+let lastBlob = null, lastUrl = null;
+$('shoot').onclick = () => {
+  drawScene(false);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const fs = 14 * dpr, pad = 14 * dpr;
+  ctx.font = `600 ${fs}px Inter, sans-serif`; ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#000c'; ctx.shadowBlur = 6 * dpr; ctx.fillText(sign, pad, cv.height - pad); ctx.shadowBlur = 0;
+  cv.toBlob(b => {
+    lastBlob = b; if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(b);
+    $('shot').src = lastUrl; $('save').href = lastUrl; $('result').hidden = false;
+  }, 'image/jpeg', .92);
+};
+$('close').onclick = () => $('result').hidden = true;
+$('share').onclick = async () => {
+  if (!lastBlob) return;
+  const file = new File([lastBlob], 'essai-flash.jpg', { type: 'image/jpeg' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Mon essai de flash', text: sign });
+    else $('save').click();
+  } catch (e) {}
+};
+}
+</script>
+</body>
+</html>
