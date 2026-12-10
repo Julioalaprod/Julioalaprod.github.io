@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0a0b">
+<title>SweetDollaTatts · Essai de flash</title>
+<meta name="description" content="Essaie les flashs de SweetDollaTatts (Bigg Studio) en direct sur ta peau avec la caméra de ton téléphone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--encre:#ff2e7e;--vert:#36d399;--fond:#0b0a0b;--papier:#f1ebe0;--texte:#f6f1ea}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--fond);color:var(--texte);font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#vid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+header{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 34px 16px;background:linear-gradient(#000b,#0000);display:flex;align-items:flex-start;gap:10px;pointer-events:none}
+.brand{flex:1;line-height:1}
+.brand b{display:block;font:400 30px/1 "Pirata One",serif}
+.brand span{font-size:13px;opacity:.8;letter-spacing:.02em}
+.chip{pointer-events:auto;background:#ffffff24;color:var(--texte);border:0;border-radius:18px;height:36px;padding:0 13px;font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--texte);color:var(--fond)}
+#status{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 62px);transform:translateX(-50%);background:#000b;padding:7px 13px 7px 11px;border-radius:18px;font-size:13px;white-space:nowrap;pointer-events:none;display:flex;align-items:center;gap:8px}
+#status i{width:8px;height:8px;border-radius:50%;background:#888;flex:none}
+#status.ok i{background:var(--vert);box-shadow:0 0 8px var(--vert)}
+#status.wait i{background:#f5b301}
+footer{position:fixed;left:0;right:0;bottom:0;padding:40px 0 calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(#0000,#000d 32%)}
+.sliders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 16px 8px}
+.sliders label{font-size:12px;opacity:.85;display:grid;gap:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:#fff5;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--texte);margin-top:-9.5px;border:3px solid var(--encre)}
+input[type=range]::-moz-range-track{height:3px;background:#fff5}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--texte);border:3px solid var(--encre)}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:4px 16px 12px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:0 0 64px;height:64px;border-radius:12px;border:2px solid transparent;background:var(--papier);padding:5px;cursor:pointer}
+.strip button img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.strip button.on{border-color:var(--encre);box-shadow:0 0 0 2px var(--fond) inset}
+.strip .add{background:#ffffff1a;color:var(--texte);font-size:28px;line-height:1;border:1.5px dashed #fff8}
+.main{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 16px}
+.ghost{justify-self:start;background:#ffffff24;color:var(--texte);border:0;border-radius:22px;height:44px;padding:0 16px;font:600 14px Inter,sans-serif;cursor:pointer}
+.main .ghost:last-child{justify-self:end}
+.ghost.on{background:var(--texte);color:var(--fond)}
+.shutter{width:74px;height:74px;border-radius:50%;border:4px solid var(--texte);background:var(--encre);box-shadow:0 0 0 4px var(--fond) inset;cursor:pointer}
+.shutter:active{transform:scale(.94)}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:24px max(6vw,16px);background:#0b0a0bf0;z-index:5;text-align:center;overflow-y:auto}
+.card{max-width:420px;width:100%;display:grid;gap:12px;justify-items:center}
+.card h1{font:400 clamp(44px,13vw,68px)/.95 "Pirata One",serif;margin:0}
+.card h1 small{display:block;font:600 14px/1.6 Inter,sans-serif;letter-spacing:.04em;opacity:.75;margin-top:6px}
+.card p{margin:0 0 6px;opacity:.85;max-width:33ch}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:340px;margin:4px 0 10px}
+.steps div{background:#ffffff12;border-radius:12px;padding:10px 6px;font-size:12px;line-height:1.3}
+.steps b{display:block;font:400 22px/1 "Pirata One",serif;color:var(--encre);margin-bottom:4px}
+.btn{display:block;width:100%;max-width:320px;height:52px;border-radius:26px;border:0;font:600 16px/52px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn.prim{background:var(--encre);color:#fff}
+.btn.sec{background:#ffffff1f;color:var(--texte)}
+.err{color:#ffb3c9;font-size:14px}
+#result img{max-width:100%;max-height:50vh;border-radius:14px;display:block}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<video id="vid" playsinline muted autoplay></video>
+
+<header>
+  <div class="brand"><b id="artiste"></b><span id="studio"></span></div>
+  <button class="chip" id="bw" title="Noir et gris">N&amp;G</button>
+  <button class="chip" id="flip" title="Changer de caméra">↺</button>
+</header>
+<div id="status" hidden><i></i><span id="statusTxt"></span></div>
+
+<footer>
+  <div class="sliders">
+    <label>Taille<input id="sz" type="range" min="30" max="900" value="260"></label>
+    <label>Rotation<input id="rot" type="range" min="-180" max="180" value="0"></label>
+    <label>Galbe<input id="gal" type="range" min="0" max="100" value="70"></label>
+    <label>Encre<input id="op" type="range" min="30" max="100" value="90"></label>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="main">
+    <button class="ghost" id="freeze">Figer</button>
+    <button class="shutter" id="shoot" aria-label="Prendre la photo"></button>
+    <button class="ghost on" id="track">Suivi</button>
+  </div>
+</footer>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1 id="startTitle"></h1>
+    <p>Essaie mes flashs en direct sur ta peau, avant de te faire tatouer.</p>
+    <div class="steps">
+      <div><b>1</b>Choisis un flash</div>
+      <div><b>2</b>Filme ton bras, main visible</div>
+      <div><b>3</b>Place-le, il suit ton bras</div>
+    </div>
+    <button class="btn prim" id="goCam">Ouvrir la caméra</button>
+    <button class="btn sec" id="goPhoto">Utiliser une photo</button>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<div id="result" class="overlay" hidden>
+  <div class="card">
+    <img id="shot" alt="Ton essai de flash">
+    <button class="btn prim" id="share">Partager</button>
+    <a class="btn sec" id="book" target="_blank" rel="noopener" hidden>Réserver ce flash</a>
+    <a class="btn sec" id="save" download="essai-flash.jpg">Enregistrer</a>
+    <button class="btn sec" id="close">Continuer</button>
+  </div>
+</div>
+
+<input type="file" id="fileFlash" accept="image/*" multiple hidden>
+<input type="file" id="filePhoto" accept="image/*" hidden>
+
+<script src="config.js"></script>
+
+<script>
+{
+/* Réglages : voir config.js */
+const CONFIG = Object.assign({
+  artiste: "", studio: "", insta: "", reserver: "", importClient: false,
+  mediapipe: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
+  modele: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+}, window.FLASH_CONFIG || {});
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), vid = $('vid');
+const sign = [CONFIG.artiste, CONFIG.studio, CONFIG.insta].filter(Boolean).join('  ·  ');
+$('artiste').textContent = CONFIG.artiste;
+$('studio').textContent = CONFIG.studio;
+$('startTitle').textContent = CONFIG.artiste;
+const small = document.createElement('small'); small.textContent = CONFIG.studio; $('startTitle').append(small);
+if (CONFIG.reserver.startsWith('https://')) { $('book').href = CONFIG.reserver; $('book').hidden = false; }
+
+/* ---------- Catalogue : Supabase si configuré, sinon dossier flashs/ ---------- */
+let list = [];
+async function loadCatalogue() {
+  try {
+    const r = await fetch('flashs.json?t=' + Date.now(), { cache: 'no-store' });
+    const data = await r.json();
+    list = data.filter(f => f.visible !== false).map(f => ({ nom: f.nom, src: f.src }));
+  } catch (e) { list = []; }
+  renderStrip(); if (list.length) pick(0);
+}
+
+/* ---------- État ---------- */
+const tat = { img: null, gray: null, x: 0, y: 0, s: 260, r: 0 };
+let W = 0, H = 0, dpr = 1, op = .9, gal = 70, bw = false, face = 'environment', stream = null;
+let bg = null, frozen = false, active = -1, showBox = false;
+let hl = null, trackOn = true, anchor = null, local = null, lastSeen = 0, lastVT = -1;
+const oc = document.createElement('canvas'), octx = oc.getContext('2d');
+const wc = document.createElement('canvas'), wctx = wc.getContext('2d');
+
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  const oW = W || innerWidth, oH = H || innerHeight;
+  W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  if (tat.x) { tat.x *= W / oW; tat.y *= H / oH; } else { tat.x = W / 2; tat.y = H * .42; tat.s = Math.min(W, H) * .5; }
+  $('sz').max = Math.round(Math.max(W, H) * 1.2); syncSliders();
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- Image source → écran ---------- */
+function srcInfo() {
+  if (bg) return { el: bg, w: bg.width, h: bg.height, m: false };
+  if (vid.readyState >= 2) return { el: vid, w: vid.videoWidth, h: vid.videoHeight, m: face === 'user' };
+  return null;
+}
+function mapper(si) {
+  const k = Math.max(W / si.w, H / si.h), ox = (W - si.w * k) / 2, oy = (H - si.h * k) / 2;
+  return p => { const x = p.x * si.w * k + ox; return { x: si.m ? W - x : x, y: p.y * si.h * k + oy }; };
+}
+function cover(si) {
+  const k = Math.max(W / si.w, H / si.h), w = si.w * k, h = si.h * k;
+  ctx.save(); if (si.m) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(si.el, (W - w) / 2, (H - h) / 2, w, h); ctx.restore();
+}
+
+/* ---------- Repère du bras (main détectée) ---------- */
+const angLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+function onHand(lm, si) {
+  const m = mapper(si), P0 = m(lm[0]), P9 = m(lm[9]);
+  const dx = P0.x - P9.x, dy = P0.y - P9.y, L = Math.hypot(dx, dy);
+  if (L < 8) return;
+  const a = { x: P0.x, y: P0.y, ang: Math.atan2(dy, dx) + Math.PI / 2, L };
+  if (!anchor) anchor = a;
+  else { const t = .5; anchor = { x: anchor.x + (a.x - anchor.x) * t, y: anchor.y + (a.y - anchor.y) * t, ang: angLerp(anchor.ang, a.ang, t), L: anchor.L + (a.L - anchor.L) * t }; }
+  lastSeen = performance.now();
+  if (!local) local = { x: 0, y: -1.7, r: 0, s: 1.25 };   // premier placement : sur l'avant-bras
+  if (!pts.size) fromLocal();
+}
+function toLocal() {
+  if (!anchor) return;
+  const c = Math.cos(anchor.ang), s = Math.sin(anchor.ang), dx = tat.x - anchor.x, dy = tat.y - anchor.y;
+  local = { x: (dx * c + dy * s) / anchor.L, y: (-dx * s + dy * c) / anchor.L, r: tat.r - anchor.ang, s: tat.s / anchor.L };
+}
+function fromLocal() {
+  const c = Math.cos(anchor.ang), s = Math.sin(anchor.ang), L = anchor.L;
+  tat.x = anchor.x + (local.x * c - local.y * s) * L;
+  tat.y = anchor.y + (local.x * s + local.y * c) * L;
+  tat.r = anchor.ang + local.r; tat.s = local.s * L; syncSliders();
+}
+const tracking = () => trackOn && anchor && performance.now() - lastSeen < 700;
+
+function detect(si) {
+  if (!hl || !trackOn || !si) return;
+  if (si.el === vid) { if (frozen || vid.currentTime === lastVT) return; lastVT = vid.currentTime; }
+  else if (si.el.__done) return;
+  try {
+    const res = hl.detectForVideo(si.el, performance.now());
+    if (si.el !== vid) si.el.__done = true;
+    if (res.landmarks && res.landmarks[0]) onHand(res.landmarks[0], si);
+  } catch (e) {}
+}
+
+/* ---------- Rendu ---------- */
+function drawFlash(withBox) {
+  const img = bw ? tat.gray : tat.img; if (!img) return;
+  const w = tat.s, h = tat.s * img.height / img.width;
+  const tr = tracking() || (frozen && anchor && trackOn);
+  const armAng = tr ? anchor.ang : tat.r;
+  const base = tr ? .42 * anchor.L : .55 * tat.s;
+  const Rc = gal < 3 ? 0 : base * 100 / gal;
+  ctx.save(); ctx.translate(tat.x, tat.y);
+  ctx.globalCompositeOperation = 'multiply';
+  if (!Rc) {
+    ctx.rotate(tat.r); ctx.globalAlpha = op; ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  } else {
+    // aplatit le dessin dans l'axe du bras, puis l'enroule sur un cylindre
+    const D = Math.hypot(w, h), Dp = Math.min(1400, Math.ceil(D * dpr)), f = Dp / D;
+    if (oc.width !== Dp) { oc.width = Dp; oc.height = Dp; } else { octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, Dp, Dp); }
+    octx.setTransform(1, 0, 0, 1, Dp / 2, Dp / 2); octx.rotate(tat.r - armAng);
+    octx.drawImage(img, -w * f / 2, -h * f / 2, w * f, h * f);
+    const c = tr ? Math.max(-.8 * Rc, Math.min(.8 * Rc, local.x * anchor.L)) : 0, c0 = Rc * Math.sin(c / Rc);
+    if (wc.width !== Dp) { wc.width = Dp; wc.height = Dp; } else wctx.clearRect(0, 0, Dp, Dp);
+    const N = 64, col = d => Math.round(Dp / 2 + d * f);
+    for (let i = 0; i < N; i++) {
+      const s0 = i * Dp / N, s1 = (i + 1) * Dp / N;
+      const t0 = (s0 / f - D / 2 + c) / Rc, t1 = (s1 / f - D / 2 + c) / Rc, tm = (t0 + t1) / 2;
+      if (Math.abs(tm) > 1.5) continue;
+      const x0 = col(Rc * Math.sin(Math.max(-1.57, Math.min(1.57, t0))) - c0), x1 = col(Rc * Math.sin(Math.max(-1.57, Math.min(1.57, t1))) - c0);
+      if (x1 <= x0) continue;
+      wctx.globalAlpha = .3 + .7 * Math.pow(Math.cos(tm), .6);
+      wctx.drawImage(oc, s0, 0, s1 - s0, Dp, x0, 0, x1 - x0, Dp);
+    }
+    ctx.rotate(armAng); ctx.globalAlpha = op;
+    ctx.drawImage(wc, -D / 2, -D / 2, D, D);
+  }
+  ctx.restore();
+  if (withBox) {
+    ctx.save(); ctx.translate(tat.x, tat.y); ctx.rotate(tat.r);
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = '#ffffffb0'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12); ctx.restore();
+  }
+}
+function drawScene(withBox) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#1a1416'; ctx.fillRect(0, 0, W, H);
+  const si = srcInfo(); if (si) cover(si);
+  detect(si);
+  drawFlash(withBox);
+}
+let lastStatus = '';
+(function loop() { drawScene(showBox); updateStatus(); requestAnimationFrame(loop); })();
+
+function setStatus(cls, txt) {
+  const k = cls + txt; if (k === lastStatus) return; lastStatus = k;
+  $('status').className = cls; $('statusTxt').textContent = txt; $('status').hidden = !txt;
+}
+function updateStatus() {
+  if (!$('start').hidden) return;
+  if (!trackOn) return setStatus('', 'Suivi coupé : place le flash à la main');
+  if (!hl) return setStatus('wait', hlState);
+  if (frozen) return setStatus('ok', 'Image figée : ajuste à deux doigts');
+  if (tracking()) return setStatus('ok', 'Bras suivi');
+  setStatus('wait', 'Montre ta main en entier dans l’image');
+}
+
+/* ---------- Flashs ---------- */
+const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+function grayOf(img) {
+  const c = document.createElement('canvas'), k = Math.min(1, 1200 / Math.max(img.width, img.height));
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+  try {
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const l = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11; p[i] = p[i + 1] = p[i + 2] = l; }
+    x.putImageData(d, 0, 0);
+  } catch (e) {}
+  return c;
+}
+function renderStrip() {
+  const strip = $('strip'); strip.textContent = '';
+  list.forEach((f, i) => {
+    const b = document.createElement('button'); b.className = i === active ? 'on' : ''; b.title = f.nom || 'Flash';
+    const im = document.createElement('img'); im.src = f.src; im.alt = f.nom || 'Flash';
+    b.append(im); b.onclick = () => pick(i); strip.append(b);
+  });
+  if (!list.length) { const s = document.createElement('span'); s.style.cssText = 'opacity:.7;font-size:14px;padding:20px 0'; s.textContent = 'Les flashs arrivent bientôt.'; strip.append(s); }
+  if (!CONFIG.importClient) return;
+  const add = document.createElement('button'); add.className = 'add'; add.textContent = '+'; add.title = 'Importer un dessin';
+  add.onclick = () => $('fileFlash').click(); strip.append(add);
+}
+async function pick(i) {
+  active = i; renderStrip();
+  try { const im = await loadImg(list[i].src); tat.img = im; tat.gray = grayOf(im); } catch (e) { tat.img = tat.gray = null; }
+}
+$('fileFlash').onchange = e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  files.forEach(f => list.unshift({ nom: f.name, src: URL.createObjectURL(f) }));
+  pick(0); e.target.value = '';
+};
+loadCatalogue();
+$('bw').onclick = () => { bw = !bw; $('bw').classList.toggle('on', bw); };
+
+/* ---------- Suivi (MediaPipe) ---------- */
+let hlState = 'Chargement du suivi…', hlLoading = null;
+function initTracking() {
+  if (hlLoading) return hlLoading;
+  return hlLoading = (async () => {
+    try {
+      const V = await import(CONFIG.mediapipe + '/vision_bundle.mjs');
+      const fs = await V.FilesetResolver.forVisionTasks(CONFIG.mediapipe + '/wasm');
+      const mk = d => V.HandLandmarker.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: CONFIG.modele, delegate: d }, runningMode: 'VIDEO', numHands: 1,
+        minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 });
+      try { hl = await mk('GPU'); } catch (e) { hl = await mk('CPU'); }
+    } catch (e) {
+      hlState = 'Suivi indisponible : place le flash à la main';
+    }
+  })();
+}
+$('track').onclick = () => {
+  trackOn = !trackOn; $('track').classList.toggle('on', trackOn);
+  if (trackOn) { anchor = null; if (bg) bg.__done = false; }
+};
+
+/* ---------- Caméra / photo ---------- */
+async function startCam() {
+  const err = $('err'); err.hidden = true;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    err.textContent = 'Caméra indisponible ici (la page doit être en https). Tu peux utiliser une photo.'; err.hidden = false; return;
+  }
+  try {
+    stream?.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: face }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    vid.srcObject = stream; await vid.play();
+    bg = null; anchor = null; lastVT = -1; setFrozen(false); $('start').hidden = true; initTracking();
+  } catch (e) {
+    err.textContent = 'Accès à la caméra refusé. Autorise-la dans les réglages du navigateur, ou utilise une photo.'; err.hidden = false;
+  }
+}
+$('goCam').onclick = startCam;
+$('goPhoto').onclick = () => $('filePhoto').click();
+$('filePhoto').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = await loadImg(URL.createObjectURL(f));
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  c.getContext('2d').drawImage(im, 0, 0); bg = c; anchor = null;
+  stream?.getTracks().forEach(t => t.stop()); stream = null; frozen = false;
+  $('freeze').textContent = 'Photo'; $('freeze').classList.remove('on');
+  $('start').hidden = true; e.target.value = ''; initTracking();
+};
+$('flip').onclick = () => { face = face === 'environment' ? 'user' : 'environment'; if (stream || $('start').hidden) startCam(); };
+
+function setFrozen(v) {
+  frozen = v;
+  if (v && vid.readyState >= 2) {
+    const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight;
+    const x = c.getContext('2d'); if (face === 'user') { x.translate(c.width, 0); x.scale(-1, 1); }
+    x.drawImage(vid, 0, 0); c.__done = true; bg = c;
+  } else if (!v && stream) { bg = null; lastVT = -1; }
+  $('freeze').textContent = v ? 'Reprendre' : 'Figer'; $('freeze').classList.toggle('on', v);
+}
+$('freeze').onclick = () => { if (!stream) { $('filePhoto').click(); return; } setFrozen(!frozen); };
+
+/* ---------- Gestes ---------- */
+const pts = new Map(); let g0 = null;
+const snap = () => ({ p: [...pts.values()].map(o => ({ ...o })), t: { ...tat } });
+const afterEdit = () => { if (anchor && trackOn) toLocal(); syncSliders(); };
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); g0 = snap(); showBox = true; });
+cv.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId) || !g0) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const p = [...pts.values()], q = g0.p;
+  if (p.length === 1 && q.length === 1) { tat.x = g0.t.x + p[0].x - q[0].x; tat.y = g0.t.y + p[0].y - q[0].y; }
+  else if (p.length >= 2 && q.length >= 2) {
+    const d0 = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y) || 1, d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y);
+    tat.s = Math.max(30, Math.min(+$('sz').max, g0.t.s * d / d0));
+    tat.r = g0.t.r + Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x) - Math.atan2(q[1].y - q[0].y, q[1].x - q[0].x);
+    tat.x = g0.t.x + (p[0].x + p[1].x - q[0].x - q[1].x) / 2; tat.y = g0.t.y + (p[0].y + p[1].y - q[0].y - q[1].y) / 2;
+  }
+  afterEdit();
+});
+const up = e => { pts.delete(e.pointerId); g0 = snap(); if (!pts.size) showBox = false; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.shiftKey) tat.r += e.deltaY * .003; else tat.s = Math.max(30, tat.s * (1 - e.deltaY * .0015));
+  afterEdit();
+}, { passive: false });
+
+function syncSliders() {
+  $('sz').value = Math.round(tat.s);
+  let d = Math.round(tat.r * 180 / Math.PI); d = ((d % 360) + 540) % 360 - 180; $('rot').value = d;
+}
+$('sz').oninput = e => { tat.s = +e.target.value; if (anchor && trackOn) toLocal(); };
+$('rot').oninput = e => { tat.r = +e.target.value * Math.PI / 180; if (anchor && trackOn) toLocal(); };
+$('gal').oninput = e => gal = +e.target.value;
+$('op').oninput = e => op = e.target.value / 100;
+
+/* ---------- Photo finale ---------- */
+let lastBlob = null, lastUrl = null;
+$('shoot').onclick = () => {
+  drawScene(false);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const fs = 14 * dpr, pad = 14 * dpr;
+  ctx.font = `600 ${fs}px Inter, sans-serif`; ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#000c'; ctx.shadowBlur = 6 * dpr; ctx.fillText(sign, pad, cv.height - pad); ctx.shadowBlur = 0;
+  cv.toBlob(b => {
+    lastBlob = b; if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(b);
+    $('shot').src = lastUrl; $('save').href = lastUrl; $('result').hidden = false;
+  }, 'image/jpeg', .92);
+};
+$('close').onclick = () => $('result').hidden = true;
+$('share').onclick = async () => {
+  if (!lastBlob) return;
+  const file = new File([lastBlob], 'essai-flash.jpg', { type: 'image/jpeg' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Mon essai de flash', text: sign });
+    else $('save').click();
+  } catch (e) {}
+};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Espace équipe · Flashs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--encre:#ff2e7e;--vert:#36d399;--fond:#0b0a0b;--surf:#17141a;--ligne:#2c2730;--papier:#f1ebe0;--texte:#f6f1ea;--doux:#b9b0b8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) max(5vw,16px) 60px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;margin-bottom:24px}
+.brand{flex:1 1 240px}
+.brand b{display:block;font:400 clamp(34px,7vw,48px)/1 "Pirata One",serif}
+.brand span{color:var(--doux);font-size:14px}
+.btn{border:0;border-radius:22px;height:44px;padding:0 18px;font:600 14px Inter,sans-serif;cursor:pointer;background:#ffffff1c;color:var(--texte);text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.btn.prim{background:var(--encre);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.panel{background:var(--surf);border:1px solid var(--ligne);border-radius:16px;padding:20px}
+#login{max-width:380px;margin:8vh auto 0;display:grid;gap:12px}
+#login h2{margin:0;font:400 34px/1 "Pirata One",serif}
+label{display:grid;gap:4px;font-size:14px;color:var(--doux)}
+input[type=email],input[type=password],input[type=text]{font:16px Inter,sans-serif;color:var(--texte);background:#0b0a0b;border:1px solid var(--ligne);border-radius:10px;height:44px;padding:0 12px;width:100%}
+input:focus{outline:2px solid var(--encre);outline-offset:1px}
+.msg{font-size:14px;color:#ffb3c9;margin:0}
+.msg.ok{color:var(--vert)}
+#drop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border:1.5px dashed #ffffff40;background:transparent;margin-bottom:12px}
+#drop.over{border-color:var(--encre);background:#ff2e7e14}
+#drop .big{font:400 44px/1 "Pirata One",serif;color:var(--encre)}
+#drop p{margin:0;color:var(--doux);font-size:14px}
+#drop strong{color:var(--texte);display:block;font-size:16px}
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 24px;font-size:14px;color:var(--doux)}
+.opts label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.bar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
+.bar h2{margin:0;font-size:20px}
+.bar span{color:var(--doux);font-size:14px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.card{background:var(--surf);border:1px solid var(--ligne);border-radius:14px;overflow:hidden;display:grid}
+.card.off{opacity:.55}
+.thumb{background:var(--papier);aspect-ratio:4/3;display:grid;place-items:center;padding:12px;position:relative}
+.thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.thumb em{position:absolute;left:8px;top:8px;background:#0b0a0bcc;color:var(--texte);font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:10px;font-style:normal}
+.body{padding:12px;display:grid;gap:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sm{height:36px;padding:0 12px;font-size:13px;border-radius:18px}
+.danger.armed{background:#c8102e;color:#fff}
+.vis{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--doux);margin-right:auto;cursor:pointer}
+.empty{grid-column:1/-1;text-align:center;color:var(--doux);padding:40px 0}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--texte);color:var(--fond);font-weight:600;font-size:14px;padding:10px 16px;border-radius:20px;white-space:nowrap}
+@media(max-width:600px){#drop{grid-template-columns:minmax(0,1fr)}#drop .big{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><b id="artiste">Espace équipe</b><span id="sous">Gestion des flashs</span></div>
+    <a class="btn" href="./" target="_blank" rel="noopener">Voir l'appli client</a>
+    <button class="btn" id="logout" hidden>Se déconnecter</button>
+  </header>
+
+  <div class="panel" id="noconf" hidden>
+    <p class="msg">L'espace admin n'est pas encore relié à son dépôt (config.js).</p>
+  </div>
+
+  <form class="panel" id="login" hidden>
+    <h2>Connexion</h2>
+    <label>Clé d'accès<input type="password" id="pass" autocomplete="current-password" required></label>
+    <button class="btn prim" id="go">Se connecter</button>
+    <p class="msg" id="loginMsg" hidden></p>
+  </form>
+
+  <main id="app" hidden>
+    <label class="panel" id="drop">
+      <span class="big">+</span>
+      <span><strong>Ajouter des flashs</strong><p>Glisse tes images ici ou touche pour choisir. PNG transparent ou scan sur fond blanc.</p></span>
+      <span class="btn prim">Choisir</span>
+      <input type="file" id="files" accept="image/*" multiple hidden>
+    </label>
+    <div class="opts">
+      <label><input type="checkbox" id="crop" checked> Recadrer automatiquement autour du dessin</label>
+      <span id="upMsg"></span>
+    </div>
+    <div class="bar"><h2>Catalogue</h2><span id="count"></span></div>
+    <div id="grid"></div>
+  </main>
+</div>
+<div id="toast" hidden></div>
+
+
+<script src="config.js"></script>
+<script>
+{
+const C = window.FLASH_CONFIG || {}, G = C.github || {}, $ = id => document.getElementById(id);
+const API = `https://api.github.com/repos/${G.owner}/${G.repo}/contents/`;
+if (C.artiste) $('artiste').textContent = C.artiste;
+$('sous').textContent = 'Espace équipe' + (C.studio ? ' · ' + C.studio : '');
+let token = '', rows = [], sha = null, previews = {};
+const store = { get() { try { return localStorage.getItem('flash-cle') || ''; } catch (e) { return ''; } },
+  set(v) { try { v ? localStorage.setItem('flash-cle', v) : localStorage.removeItem('flash-cle'); } catch (e) {} } };
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3200); }
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+const unb64 = s => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
+async function gh(path, opt = {}) {
+  const r = await fetch(path.startsWith('http') ? path : API + path, { ...opt, cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
+  if (!r.ok) { const e = new Error('github ' + r.status); e.status = r.status; throw e; }
+  return r.status === 204 ? null : r.json();
+}
+
+/* ---------- Connexion ---------- */
+async function connect(t) {
+  token = t;
+  const repo = await gh(`https://api.github.com/repos/${G.owner}/${G.repo}`);
+  if (!repo.permissions?.push) throw new Error('lecture seule');
+  store.set(t); show(true);
+}
+function show(on) { $('login').hidden = on; $('app').hidden = !on; $('logout').hidden = !on; if (on) load(); }
+$('login').onsubmit = async e => {
+  e.preventDefault(); $('go').disabled = true; $('loginMsg').hidden = true;
+  try { await connect($('pass').value.trim()); }
+  catch (err) { $('loginMsg').textContent = 'Clé d’accès invalide.'; $('loginMsg').hidden = false; }
+  $('go').disabled = false;
+};
+$('logout').onclick = () => { store.set(''); token = ''; $('pass').value = ''; show(false); };
+
+/* ---------- Catalogue ---------- */
+async function load() {
+  try { const f = await gh('flashs.json'); sha = f.sha; rows = JSON.parse(unb64(f.content)); }
+  catch (e) { if (e.status === 404) { sha = null; rows = []; } else { toast('Erreur de chargement'); return; } }
+  render();
+}
+let saving = Promise.resolve();
+function save(msg) {
+  saving = saving.then(async () => {
+    const body = { message: msg, content: b64(JSON.stringify(rows, null, 2) + '\n') }; if (sha) body.sha = sha;
+    try { const r = await gh('flashs.json', { method: 'PUT', body: JSON.stringify(body) }); sha = r.content.sha; toast('Enregistré · visible par les clients d’ici 1 à 2 min'); }
+    catch (e) { toast('Échec de l’enregistrement, recharge la page'); }
+  });
+  return saving;
+}
+function render() {
+  const g = $('grid'); g.textContent = '';
+  const vis = rows.filter(r => r.visible !== false).length;
+  $('count').textContent = `${rows.length} flash${rows.length > 1 ? 's' : ''} · ${vis} visible${vis > 1 ? 's' : ''} par les clients`;
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Aucun flash pour l’instant. Ajoute le premier au-dessus.'; g.append(p); return; }
+  rows.forEach((r, i) => {
+    const card = document.createElement('div'); card.className = 'card' + (r.visible !== false ? '' : ' off');
+    card.innerHTML = `<div class="thumb"><img alt=""><em></em></div><div class="body">
+      <input type="text" placeholder="Nom du flash" aria-label="Nom du flash">
+      <div class="row"><label class="vis"><input type="checkbox"> Visible</label>
+      <button class="btn sm" data-a="up" title="Monter">↑</button><button class="btn sm" data-a="down" title="Descendre">↓</button>
+      <button class="btn sm danger" data-a="del">Supprimer</button></div></div>`;
+    card.querySelector('img').src = previews[r.src] || r.src;
+    card.querySelector('em').textContent = '#' + (i + 1);
+    const name = card.querySelector('input[type=text]'); name.value = r.nom || '';
+    name.onchange = () => { r.nom = name.value.trim(); save('Renomme ' + r.nom); };
+    const cb = card.querySelector('input[type=checkbox]'); cb.checked = r.visible !== false;
+    cb.onchange = () => { r.visible = cb.checked; render(); save((cb.checked ? 'Affiche ' : 'Masque ') + r.nom); };
+    const upB = card.querySelector('[data-a=up]'), dnB = card.querySelector('[data-a=down]');
+    upB.disabled = i === 0; dnB.disabled = i === rows.length - 1;
+    upB.onclick = () => move(i, -1); dnB.onclick = () => move(i, 1);
+    const del = card.querySelector('[data-a=del]');
+    del.onclick = async () => {
+      if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = 'Confirmer ?'; setTimeout(() => { del.classList.remove('armed'); del.textContent = 'Supprimer'; }, 3000); return; }
+      del.disabled = true;
+      rows.splice(i, 1); render(); await save('Supprime ' + (r.nom || r.src));
+      try { const f = await gh(r.src); await gh(r.src, { method: 'DELETE', body: JSON.stringify({ message: 'Supprime ' + r.src, sha: f.sha }) }); } catch (e) {}
+    };
+    g.append(card);
+  });
+}
+function move(i, d) { const t = rows[i]; rows[i] = rows[i + d]; rows[i + d] = t; render(); save('Réordonne les flashs'); }
+
+/* ---------- Ajout ---------- */
+const loadImg = f => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(f); });
+async function prepare(file) {
+  const im = await loadImg(file);
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  let sx = 0, sy = 0, sw = c.width, sh = c.height;
+  if ($('crop').checked) {
+    const p = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y += 2) for (let X = 0; X < c.width; X += 2) {
+      const k = (y * c.width + X) * 4, a = p[k + 3] / 255, l = p[k] * .3 + p[k + 1] * .59 + p[k + 2] * .11;
+      if (255 - a * (255 - l) < 225) { if (X < x0) x0 = X; if (X > x1) x1 = X; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 > x0) { const pad = Math.round(Math.max(c.width, c.height) * .015); sx = Math.max(0, x0 - pad); sy = Math.max(0, y0 - pad); sw = Math.min(c.width, x1 + pad) - sx; sh = Math.min(c.height, y1 + pad) - sy; }
+  }
+  const k = Math.min(1, 1600 / Math.max(sw, sh)), o = document.createElement('canvas');
+  o.width = Math.round(sw * k); o.height = Math.round(sh * k);
+  o.getContext('2d').drawImage(c, sx, sy, sw, sh, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'flash';
+async function upload(files) {
+  files = files.filter(f => f.type.startsWith('image/')); if (!files.length) return;
+  let ok = 0;
+  for (const [n, f] of files.entries()) {
+    $('upMsg').textContent = `Envoi ${n + 1} / ${files.length}…`;
+    try {
+      const data = await prepare(f);
+      const nom = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      const src = `flashs/${slug(nom)}-${Date.now().toString(36)}.png`;
+      await gh(src, { method: 'PUT', body: JSON.stringify({ message: 'Ajoute ' + nom, content: data.split(',')[1] }) });
+      previews[src] = data; rows.push({ nom, src, visible: true }); ok++; render();
+    } catch (e) { toast(`Échec pour ${f.name}`); }
+  }
+  if (ok) await save(`Ajoute ${ok} flash${ok > 1 ? 's' : ''}`);
+  $('upMsg').textContent = ok ? `${ok} flash${ok > 1 ? 's' : ''} ajouté${ok > 1 ? 's' : ''}` : '';
+}
+$('files').onchange = e => { upload([...e.target.files]); e.target.value = ''; };
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => upload([...e.dataTransfer.files]));
+
+(async () => {
+  if (!G.owner || !G.repo) { $('noconf').hidden = false; return; }
+  const saved = store.get();
+  if (saved) { try { await connect(saved); return; } catch (e) { store.set(''); } }
+  show(false);
+})();
+}
+</script>
+</body>
+</html>
