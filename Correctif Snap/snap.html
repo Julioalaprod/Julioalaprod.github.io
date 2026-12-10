@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0a0b">
+<meta name="robots" content="noindex">
+<title>SweetDollaTatts · Test Snap</title>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--encre:#ff2e7e;--fond:#0b0a0b;--texte:#f6f1ea}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--fond);color:var(--texte);font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+header{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 30px;background:linear-gradient(#000b,#0000);display:flex;align-items:flex-start;gap:10px}
+header b{flex:1;font:400 28px/1 "Pirata One",serif}
+.chip{background:#ffffff24;color:var(--texte);border:0;border-radius:18px;height:36px;padding:0 13px;font:600 13px Inter,sans-serif;cursor:pointer}
+#status{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%);background:#000b;padding:7px 13px;border-radius:18px;font-size:13px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+footer{position:fixed;left:0;right:0;bottom:0;padding:30px 0 calc(env(safe-area-inset-bottom,0px) + 16px);background:linear-gradient(#0000,#000c 35%)}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:0 0 64px;height:64px;border-radius:50%;border:2px solid transparent;background:#ffffff1f;padding:0;overflow:hidden;cursor:pointer}
+.strip button.on{border-color:var(--encre)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:24px 16px;background:#0b0a0bf0;text-align:center;z-index:3}
+.card{max-width:380px;display:grid;gap:12px;justify-items:center}
+.card h1{margin:0;font:400 44px/1 "Pirata One",serif}
+.card p{margin:0;opacity:.85}
+.btn{width:100%;max-width:300px;height:52px;border-radius:26px;border:0;font:600 16px Inter,sans-serif;background:var(--encre);color:#fff;cursor:pointer}
+.err{color:#ffb3c9;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<header><b>SweetDollaTatts</b><button class="chip" id="flip">↺</button></header>
+<div id="status" hidden></div>
+<footer><div class="strip" id="strip"></div></footer>
+<div class="overlay" id="start">
+  <div class="card">
+    <h1>Test Snap</h1>
+    <p>Vérifie que le moteur de Snap tourne bien sur ce téléphone.</p>
+    <button class="btn" id="go">Ouvrir la caméra</button>
+    <p class="err" id="err" hidden></p>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script type="module">
+const C = (window.FLASH_CONFIG || {}).snap || {};
+const $ = id => document.getElementById(id);
+const status = t => { $('status').textContent = t; $('status').hidden = !t; };
+let ck, session, face = 'environment', lenses = [], current = -1;
+
+async function camera() {
+  const { createMediaStreamSource, Transform2D } = await import('./camera-kit.js');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: face }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+  const source = createMediaStreamSource(stream, { cameraType: face, transform: face === 'user' ? Transform2D.MirrorX : undefined });
+  await session.setSource(source);
+}
+
+$('go').onclick = async () => {
+  $('go').disabled = true; $('err').hidden = true;
+  try {
+    if (!C.apiToken || !C.groupes?.length) throw new Error('config');
+    status('Chargement du moteur Snap…'); $('start').hidden = true;
+    const CK = await import('./camera-kit.js');
+    ck = await CK.bootstrapCameraKit({ apiToken: C.apiToken });
+    session = await ck.createSession({ liveRenderTarget: $('cv') });
+    session.events.addEventListener('error', e => status('Erreur du filtre : ' + (e.detail?.error?.name || '?')));
+    await camera();
+    status('Chargement des filtres…');
+    lenses = (await ck.lensRepository.loadLensGroups(C.groupes)).lenses;
+    renderStrip();
+    session.play();
+    if (lenses.length) await apply(0); else status('Aucun filtre dans le groupe');
+  } catch (e) {
+    $('start').hidden = false; $('go').disabled = false;
+    $('err').textContent = e.message === 'config' ? 'Clé Snap manquante dans config.js.' : 'Erreur : ' + (e.name || '') + ' ' + (e.message || e);
+    $('err').hidden = false; status('');
+  }
+};
+async function apply(i) {
+  current = i; renderStrip(); status('Filtre : ' + (lenses[i].name || ''));
+  try { await session.applyLens(lenses[i]); } catch (e) { status('Filtre impossible : ' + (e.message || e)); }
+}
+function renderStrip() {
+  const s = $('strip'); s.textContent = '';
+  lenses.forEach((l, i) => {
+    const b = document.createElement('button'); b.className = i === current ? 'on' : ''; b.title = l.name || '';
+    const url = l.iconUrl || l.preview?.imageUrl;
+    if (url && url.startsWith('https://')) { const im = document.createElement('img'); im.src = url; im.alt = ''; b.append(im); } else b.textContent = i + 1;
+    b.onclick = () => apply(i); s.append(b);
+  });
+}
+$('flip').onclick = async () => { if (!session) return; face = face === 'environment' ? 'user' : 'environment'; try { await camera(); } catch (e) {} };
+</script>
+</body>
+</html>
