@@ -92,8 +92,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
     <p>Essaie mes flashs en direct sur ta peau, avant de te faire tatouer.</p>
     <div class="steps">
       <div><b>1</b>Choisis un flash</div>
-      <div><b>2</b>Filme ton bras, main visible</div>
-      <div><b>3</b>Place-le, il suit ton bras</div>
+      <div><b>2</b>Filme la zone : bras, jambe, torse…</div>
+      <div><b>3</b>Pose le flash, il s’accroche au corps</div>
     </div>
     <button class="btn prim" id="goCam">Ouvrir la caméra</button>
     <button class="btn sec" id="goPhoto">Utiliser une photo</button>
@@ -122,7 +122,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 const CONFIG = Object.assign({
   artiste: "", studio: "", insta: "", reserver: "", importClient: false,
   mediapipe: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
-  modele: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+  modelePose: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+  modeleMain: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 }, window.FLASH_CONFIG || {});
 
 const $ = id => document.getElementById(id);
@@ -149,14 +150,15 @@ async function loadCatalogue() {
 const tat = { img: null, gray: null, x: 0, y: 0, s: 260, r: 0 };
 let W = 0, H = 0, dpr = 1, op = .9, gal = 70, bw = false, face = 'environment', stream = null;
 let bg = null, frozen = false, active = -1, showBox = false;
-let hl = null, trackOn = true, anchor = null, local = null, lastSeen = 0, lastVT = -1;
+let hl = null, pl = null, trackOn = true, anchor = null, local = null, lastVT = -1;
 const oc = document.createElement('canvas'), octx = oc.getContext('2d');
 const wc = document.createElement('canvas'), wctx = wc.getContext('2d');
+const fl = document.createElement('canvas'), fctx = fl.getContext('2d');
 
 function resize() {
   dpr = Math.min(devicePixelRatio || 1, 2);
   const oW = W || innerWidth, oH = H || innerHeight;
-  W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  W = innerWidth; H = innerHeight; cv.width = fl.width = W * dpr; cv.height = fl.height = H * dpr;
   if (tat.x) { tat.x *= W / oW; tat.y *= H / oH; } else { tat.x = W / 2; tat.y = H * .42; tat.s = Math.min(W, H) * .5; }
   $('sz').max = Math.round(Math.max(W, H) * 1.2); syncSliders();
 }
@@ -178,62 +180,161 @@ function cover(si) {
   ctx.drawImage(si.el, (W - w) / 2, (H - h) / 2, w, h); ctx.restore();
 }
 
-/* ---------- Repère du bras (main détectée) ---------- */
-const angLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
-function onHand(lm, si) {
-  const m = mapper(si), P0 = m(lm[0]), P9 = m(lm[9]);
-  const dx = P0.x - P9.x, dy = P0.y - P9.y, L = Math.hypot(dx, dy);
-  if (L < 8) return;
-  const a = { x: P0.x, y: P0.y, ang: Math.atan2(dy, dx) + Math.PI / 2, L };
-  if (!anchor) anchor = a;
-  else { const t = .5; anchor = { x: anchor.x + (a.x - anchor.x) * t, y: anchor.y + (a.y - anchor.y) * t, ang: angLerp(anchor.ang, a.ang, t), L: anchor.L + (a.L - anchor.L) * t }; }
-  lastSeen = performance.now();
-  if (!local) local = { x: 0, y: -1.7, r: 0, s: 1.25 };   // premier placement : sur l'avant-bras
-  if (!pts.size) fromLocal();
+/* ---------- Moteur de suivi : corps entier (Pose) + gros plan main (Hand) ---------- */
+const ZONES = {
+  'avant-bras-d': { nom: 'Avant-bras droit', a: 14, b: 16, k: .17 }, 'avant-bras-g': { nom: 'Avant-bras gauche', a: 13, b: 15, k: .17 },
+  'bras-d': { nom: 'Bras droit', a: 12, b: 14, k: .2 }, 'bras-g': { nom: 'Bras gauche', a: 11, b: 13, k: .2 },
+  'main-d': { nom: 'Main droite', a: 16, b: 20, k: .35 }, 'main-g': { nom: 'Main gauche', a: 15, b: 19, k: .35 },
+  'torse': { nom: 'Torse / dos', torse: true },
+  'cuisse-d': { nom: 'Cuisse droite', a: 24, b: 26, k: .24 }, 'cuisse-g': { nom: 'Cuisse gauche', a: 23, b: 25, k: .24 },
+  'mollet-d': { nom: 'Mollet droit', a: 26, b: 28, k: .18 }, 'mollet-g': { nom: 'Mollet gauche', a: 25, b: 27, k: .18 }
+};
+class OE { // filtre « One Euro » : lisse sans retard quand ça bouge vite
+  constructor(mc = 1.2, b = .006) { this.mc = mc; this.b = b; this.x = null; this.dx = 0; this.t = 0; }
+  f(x, t) {
+    if (this.x === null) { this.x = x; this.t = t; return x; }
+    const dt = Math.max(.001, (t - this.t) / 1000); this.t = t;
+    const al = c => { const r = 2 * Math.PI * c * dt; return r / (r + 1); };
+    this.dx += al(1) * ((x - this.x) / dt - this.dx);
+    this.x += al(this.mc + this.b * Math.abs(this.dx)) * (x - this.x); return this.x;
+  }
 }
-function toLocal() {
-  if (!anchor) return;
-  const c = Math.cos(anchor.ang), s = Math.sin(anchor.ang), dx = tat.x - anchor.x, dy = tat.y - anchor.y;
-  local = { x: (dx * c + dy * s) / anchor.L, y: (-dx * s + dy * c) / anchor.L, r: tat.r - anchor.ang, s: tat.s / anchor.L };
+let P = null, poseF = [], poseSeen = 0, handA = null, handF = [], handSeen = 0;
+let zone = null, lastAnchor = null, frameN = 0;
+const ok = p => p && p.v > .5, mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, v: Math.min(p.v, q.v) });
+const fresh = t => (frozen || bg) ? t > 0 : performance.now() - t < 700;
+function resetTracking() { P = null; poseF = []; handA = null; handF = []; poseSeen = handSeen = 0; zone = null; local = null; anchor = lastAnchor = null; maskOK = false; }
+
+function onPose(lm, si, t) {
+  const m = mapper(si);
+  P = lm.map((p, i) => {
+    const s = m(p), f = poseF[i] || (poseF[i] = [new OE(), new OE()]);
+    return { x: f[0].f(s.x, t), y: f[1].f(s.y, t), v: p.visibility ?? 1 };
+  });
+  poseSeen = t;
 }
-function fromLocal() {
-  const c = Math.cos(anchor.ang), s = Math.sin(anchor.ang), L = anchor.L;
-  tat.x = anchor.x + (local.x * c - local.y * s) * L;
-  tat.y = anchor.y + (local.x * s + local.y * c) * L;
-  tat.r = anchor.ang + local.r; tat.s = local.s * L; syncSliders();
+function onHand(lm, si, t) {
+  const m = mapper(si), s0 = m(lm[0]), s9 = m(lm[9]);
+  if (!handF.length) handF = [new OE(), new OE(), new OE(), new OE()];
+  const P0 = { x: handF[0].f(s0.x, t), y: handF[0 + 1].f(s0.y, t) }, P9 = { x: handF[2].f(s9.x, t), y: handF[3].f(s9.y, t) };
+  const L = Math.hypot(P0.x - P9.x, P0.y - P9.y); if (L < 8) return;
+  handA = { x: P0.x, y: P0.y, ang: Math.atan2(P0.y - P9.y, P0.x - P9.x) + Math.PI / 2, L, R: .42 * L };
+  handSeen = t;
 }
-const tracking = () => trackOn && anchor && performance.now() - lastSeen < 700;
+function zoneAnchor(id) {
+  if (id === 'gros-plan') return fresh(handSeen) ? handA : null;
+  if (!P || !fresh(poseSeen)) return null;
+  const z = ZONES[id]; let A, B, R;
+  if (z.torse) {
+    const s1 = P[11], s2 = P[12]; if (!ok(s1) || !ok(s2)) return null;
+    A = mid(s1, s2); const sw = Math.hypot(s2.x - s1.x, s2.y - s1.y);
+    if (ok(P[23]) && ok(P[24])) B = mid(P[23], P[24]);
+    else { let nx = -(s2.y - s1.y), ny = s2.x - s1.x; if (ny < 0) { nx = -nx; ny = -ny; } const n = Math.hypot(nx, ny) || 1; B = { x: A.x + nx / n * sw * 1.3, y: A.y + ny / n * sw * 1.3 }; }
+    R = .55 * sw;
+  } else { A = P[z.a]; B = P[z.b]; if (!ok(A) || !ok(B)) return null; }
+  const L = Math.hypot(B.x - A.x, B.y - A.y); if (L < 10) return null;
+  return { x: A.x, y: A.y, ang: Math.atan2(A.y - B.y, A.x - B.x) + Math.PI / 2, L, R: R || z.k * L, A, B, torse: !!z.torse };
+}
+function segScore(p, an) {
+  const dx = an.B.x - an.A.x, dy = an.B.y - an.A.y, l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - an.A.x) * dx + (p.y - an.A.y) * dy) / l2));
+  return Math.hypot(p.x - an.A.x - t * dx, p.y - an.A.y - t * dy) / (an.R * (an.torse ? .7 : 1)); // les membres passent avant le torse
+}
+// accroche le flash à la partie du corps la plus proche de l'endroit où il est posé
+function attach(initial) {
+  if (!trackOn) return;
+  let best = null, bs = Infinity;
+  for (const id in ZONES) { const an = zoneAnchor(id); if (!an) continue; const sc = segScore(tat, an); if (sc < bs) { bs = sc; best = id; } }
+  if (best) {
+    const changed = best !== zone; zone = best; const an = zoneAnchor(best);
+    if (initial) { const c = { x: (an.A.x + an.B.x) / 2, y: (an.A.y + an.B.y) / 2 }; tat.x = c.x; tat.y = c.y; }
+    if (changed && tat.img) fit(an);
+    toLocal(an); syncSliders(); lastAnchor = an; return;
+  }
+  if (fresh(handSeen)) {
+    zone = 'gros-plan';
+    if (initial) { local = { x: 0, y: -1.7, r: 0, s: 1.25 }; fromLocal(handA); } else toLocal(handA);
+    lastAnchor = handA;
+  }
+}
+// oriente le flash dans l'axe du membre et l'ajuste à sa taille
+function fit(an) {
+  const ar = tat.img.width / tat.img.height, long = Math.max(ar, 1 / ar);
+  let short = 1.7 * an.R, len = short * long;
+  if (len > .85 * an.L) { short *= .85 * an.L / len; len = .85 * an.L; }
+  tat.r = an.ang + (ar > 1 && !an.torse ? Math.PI / 2 : 0);
+  tat.s = an.torse ? Math.min(2 * an.R, .8 * an.L * ar) : (ar > 1 ? len : short);
+}
+function toLocal(an) {
+  if (!an) return;
+  const c = Math.cos(an.ang), s = Math.sin(an.ang), dx = tat.x - an.x, dy = tat.y - an.y;
+  local = { x: (dx * c + dy * s) / an.L, y: (-dx * s + dy * c) / an.L, r: tat.r - an.ang, s: tat.s / an.L };
+}
+function fromLocal(an) {
+  const c = Math.cos(an.ang), s = Math.sin(an.ang), L = an.L;
+  tat.x = an.x + (local.x * c - local.y * s) * L;
+  tat.y = an.y + (local.x * s + local.y * c) * L;
+  tat.r = an.ang + local.r; tat.s = local.s * L; syncSliders();
+}
+function updateAnchor() {
+  if (!trackOn) { anchor = null; return; }
+  if (!zone && (P || handA)) attach(true);
+  anchor = zone ? zoneAnchor(zone) : null;
+  if (anchor) { lastAnchor = anchor; if (!pts.size && local) fromLocal(anchor); }
+}
+const tracking = () => !!anchor;
+
+/* ---------- Détourage du corps (masque de segmentation) ---------- */
+const mc = document.createElement('canvas'), mctx = mc.getContext('2d'); let mImg = null, maskOK = false;
+function storeMask(m) {
+  const w = m.width, h = m.height, f = m.getAsFloat32Array();
+  if (mc.width !== w || mc.height !== h || !mImg) { mc.width = w; mc.height = h; mImg = mctx.createImageData(w, h); }
+  const d = mImg.data;
+  for (let i = 0, j = 3; i < f.length; i++, j += 4) { const a = (f[i] - .3) * 2.5; d[j] = a <= 0 ? 0 : a >= 1 ? 255 : a * 255 | 0; }
+  mctx.putImageData(mImg, 0, 0); maskOK = true;
+}
 
 function detect(si) {
-  if (!hl || !trackOn || !si) return;
+  if (!trackOn || !si || (!pl && !hl)) return;
   if (si.el === vid) { if (frozen || vid.currentTime === lastVT) return; lastVT = vid.currentTime; }
   else if (si.el.__done) return;
+  const t = performance.now(), photo = si.el !== vid;
   try {
-    const res = hl.detectForVideo(si.el, performance.now());
-    if (si.el !== vid) si.el.__done = true;
-    if (res.landmarks && res.landmarks[0]) onHand(res.landmarks[0], si);
+    const usePose = pl && (photo || !hl || performance.now() - poseSeen < 800 || frameN % 2 === 0);
+    let found = false;
+    if (usePose) {
+      const r = pl.detectForVideo(si.el, t);
+      if (r.landmarks && r.landmarks[0]) { onPose(r.landmarks[0], si, t); found = true; if (r.segmentationMasks && r.segmentationMasks[0]) storeMask(r.segmentationMasks[0]); }
+      if (r.close) r.close();
+    }
+    if (hl && (!usePose || (photo && !found))) {
+      const r = hl.detectForVideo(si.el, t + 1);
+      if (r.landmarks && r.landmarks[0]) onHand(r.landmarks[0], si, t);
+    }
   } catch (e) {}
+  frameN++;
+  if (photo) si.el.__done = true;
 }
 
 /* ---------- Rendu ---------- */
 function drawFlash(withBox) {
   const img = bw ? tat.gray : tat.img; if (!img) return;
   const w = tat.s, h = tat.s * img.height / img.width;
-  const tr = tracking() || (frozen && anchor && trackOn);
-  const armAng = tr ? anchor.ang : tat.r;
-  const base = tr ? .42 * anchor.L : .55 * tat.s;
-  const Rc = gal < 3 ? 0 : base * 100 / gal;
-  ctx.save(); ctx.translate(tat.x, tat.y);
-  ctx.globalCompositeOperation = 'multiply';
+  const an = trackOn ? (anchor || ((frozen || bg) ? lastAnchor : null)) : null;
+  const armAng = an ? an.ang : tat.r;
+  const Rc = gal < 3 ? 0 : an ? an.R * 70 / gal : .55 * tat.s * 100 / gal;
+  fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'source-over'; fctx.globalAlpha = 1;
+  fctx.clearRect(0, 0, fl.width, fl.height);
+  fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.translate(tat.x, tat.y);
   if (!Rc) {
-    ctx.rotate(tat.r); ctx.globalAlpha = op; ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    fctx.rotate(tat.r); fctx.drawImage(img, -w / 2, -h / 2, w, h);
   } else {
-    // aplatit le dessin dans l'axe du bras, puis l'enroule sur un cylindre
+    // aplatit le dessin dans l'axe du membre, puis l'enroule sur un cylindre
     const D = Math.hypot(w, h), Dp = Math.min(1400, Math.ceil(D * dpr)), f = Dp / D;
     if (oc.width !== Dp) { oc.width = Dp; oc.height = Dp; } else { octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, Dp, Dp); }
     octx.setTransform(1, 0, 0, 1, Dp / 2, Dp / 2); octx.rotate(tat.r - armAng);
     octx.drawImage(img, -w * f / 2, -h * f / 2, w * f, h * f);
-    const c = tr ? Math.max(-.8 * Rc, Math.min(.8 * Rc, local.x * anchor.L)) : 0, c0 = Rc * Math.sin(c / Rc);
+    const c = an && local ? Math.max(-.8 * Rc, Math.min(.8 * Rc, local.x * an.L)) : 0, c0 = Rc * Math.sin(c / Rc);
     if (wc.width !== Dp) { wc.width = Dp; wc.height = Dp; } else wctx.clearRect(0, 0, Dp, Dp);
     const N = 64, col = d => Math.round(Dp / 2 + d * f);
     for (let i = 0; i < N; i++) {
@@ -245,10 +346,19 @@ function drawFlash(withBox) {
       wctx.globalAlpha = .3 + .7 * Math.pow(Math.cos(tm), .6);
       wctx.drawImage(oc, s0, 0, s1 - s0, Dp, x0, 0, x1 - x0, Dp);
     }
-    ctx.rotate(armAng); ctx.globalAlpha = op;
-    ctx.drawImage(wc, -D / 2, -D / 2, D, D);
+    fctx.rotate(armAng); fctx.drawImage(wc, -D / 2, -D / 2, D, D);
   }
-  ctx.restore();
+  // détourage : l'encre ne déborde pas du corps
+  const si = srcInfo();
+  if (an && zone && zone !== 'gros-plan' && maskOK && si) {
+    const k = Math.max(W / si.w, H / si.h) * dpr, mw = si.w * k, mh = si.h * k;
+    fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'destination-in';
+    if (si.m) { fctx.translate(fl.width, 0); fctx.scale(-1, 1); }
+    fctx.drawImage(mc, (fl.width - mw) / 2, (fl.height - mh) / 2, mw, mh);
+    fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = op; ctx.drawImage(fl, 0, 0); ctx.restore();
   if (withBox) {
     ctx.save(); ctx.translate(tat.x, tat.y); ctx.rotate(tat.r);
     ctx.setLineDash([6, 6]); ctx.strokeStyle = '#ffffffb0'; ctx.lineWidth = 1.5;
@@ -260,6 +370,7 @@ function drawScene(withBox) {
   ctx.fillStyle = '#1a1416'; ctx.fillRect(0, 0, W, H);
   const si = srcInfo(); if (si) cover(si);
   detect(si);
+  updateAnchor();
   drawFlash(withBox);
 }
 let lastStatus = '';
@@ -272,10 +383,11 @@ function setStatus(cls, txt) {
 function updateStatus() {
   if (!$('start').hidden) return;
   if (!trackOn) return setStatus('', 'Suivi coupé : place le flash à la main');
-  if (!hl) return setStatus('wait', hlState);
-  if (frozen) return setStatus('ok', 'Image figée : ajuste à deux doigts');
-  if (tracking()) return setStatus('ok', 'Bras suivi');
-  setStatus('wait', 'Montre ta main en entier dans l’image');
+  if (!pl && !hl) return setStatus('wait', hlState);
+  if (frozen && lastAnchor) return setStatus('ok', 'Image figée : ajuste à deux doigts');
+  if (anchor) return setStatus('ok', 'Accroché : ' + (zone === 'gros-plan' ? 'main / poignet' : ZONES[zone].nom));
+  if (zone) return setStatus('wait', 'Zone perdue : recadre le corps');
+  setStatus('wait', 'Cadre le corps ou la main');
 }
 
 /* ---------- Flashs ---------- */
@@ -316,17 +428,25 @@ loadCatalogue();
 $('bw').onclick = () => { bw = !bw; $('bw').classList.toggle('on', bw); };
 
 /* ---------- Suivi (MediaPipe) ---------- */
-let hlState = 'Chargement du suivi…', hlLoading = null;
+let hlState = 'Chargement du moteur de suivi…', hlLoading = null;
 function initTracking() {
   if (hlLoading) return hlLoading;
   return hlLoading = (async () => {
     try {
       const V = await import(CONFIG.mediapipe + '/vision_bundle.mjs');
       const fs = await V.FilesetResolver.forVisionTasks(CONFIG.mediapipe + '/wasm');
-      const mk = d => V.HandLandmarker.createFromOptions(fs, {
-        baseOptions: { modelAssetPath: CONFIG.modele, delegate: d }, runningMode: 'VIDEO', numHands: 1,
-        minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 });
-      try { hl = await mk('GPU'); } catch (e) { hl = await mk('CPU'); }
+      const mk = async (Cls, path, extra) => {
+        const o = d => ({ baseOptions: { modelAssetPath: path, delegate: d }, runningMode: 'VIDEO', ...extra });
+        try { return await Cls.createFromOptions(fs, o('GPU')); } catch (e) { return await Cls.createFromOptions(fs, o('CPU')); }
+      };
+      const [p, h] = await Promise.allSettled([
+        mk(V.PoseLandmarker, CONFIG.modelePose, { numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 }),
+        mk(V.HandLandmarker, CONFIG.modeleMain, { numHands: 1, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 })
+      ]);
+      if (p.status === 'fulfilled') pl = p.value;
+      if (h.status === 'fulfilled') hl = h.value;
+      if (!pl && !hl) throw new Error('aucun moteur');
+      if (bg) bg.__done = false;
     } catch (e) {
       hlState = 'Suivi indisponible : place le flash à la main';
     }
@@ -334,7 +454,7 @@ function initTracking() {
 }
 $('track').onclick = () => {
   trackOn = !trackOn; $('track').classList.toggle('on', trackOn);
-  if (trackOn) { anchor = null; if (bg) bg.__done = false; }
+  resetTracking(); if (trackOn && bg) bg.__done = false;
 };
 
 /* ---------- Caméra / photo ---------- */
@@ -348,7 +468,7 @@ async function startCam() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: { ideal: face }, width: { ideal: 1280 }, height: { ideal: 720 } } });
     vid.srcObject = stream; await vid.play();
-    bg = null; anchor = null; lastVT = -1; setFrozen(false); $('start').hidden = true; initTracking();
+    bg = null; resetTracking(); lastVT = -1; setFrozen(false); $('start').hidden = true; initTracking();
   } catch (e) {
     err.textContent = 'Accès à la caméra refusé. Autorise-la dans les réglages du navigateur, ou utilise une photo.'; err.hidden = false;
   }
@@ -359,7 +479,7 @@ $('filePhoto').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const im = await loadImg(URL.createObjectURL(f));
   const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
-  c.getContext('2d').drawImage(im, 0, 0); bg = c; anchor = null;
+  c.getContext('2d').drawImage(im, 0, 0); bg = c; resetTracking();
   stream?.getTracks().forEach(t => t.stop()); stream = null; frozen = false;
   $('freeze').textContent = 'Photo'; $('freeze').classList.remove('on');
   $('start').hidden = true; e.target.value = ''; initTracking();
@@ -380,7 +500,7 @@ $('freeze').onclick = () => { if (!stream) { $('filePhoto').click(); return; } s
 /* ---------- Gestes ---------- */
 const pts = new Map(); let g0 = null;
 const snap = () => ({ p: [...pts.values()].map(o => ({ ...o })), t: { ...tat } });
-const afterEdit = () => { if (anchor && trackOn) toLocal(); syncSliders(); };
+const afterEdit = () => { const an = anchor || lastAnchor; if (an && trackOn && zone) toLocal(an); syncSliders(); };
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); g0 = snap(); showBox = true; });
 cv.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId) || !g0) return;
@@ -395,7 +515,7 @@ cv.addEventListener('pointermove', e => {
   }
   afterEdit();
 });
-const up = e => { pts.delete(e.pointerId); g0 = snap(); if (!pts.size) showBox = false; };
+const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); g0 = snap(); if (!pts.size) { showBox = false; attach(false); } };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => {
   e.preventDefault();
@@ -407,8 +527,8 @@ function syncSliders() {
   $('sz').value = Math.round(tat.s);
   let d = Math.round(tat.r * 180 / Math.PI); d = ((d % 360) + 540) % 360 - 180; $('rot').value = d;
 }
-$('sz').oninput = e => { tat.s = +e.target.value; if (anchor && trackOn) toLocal(); };
-$('rot').oninput = e => { tat.r = +e.target.value * Math.PI / 180; if (anchor && trackOn) toLocal(); };
+$('sz').oninput = e => { tat.s = +e.target.value; afterEdit(); };
+$('rot').oninput = e => { tat.r = +e.target.value * Math.PI / 180; afterEdit(); };
 $('gal').oninput = e => gal = +e.target.value;
 $('op').oninput = e => op = e.target.value / 100;
 
