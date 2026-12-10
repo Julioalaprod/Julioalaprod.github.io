@@ -123,7 +123,8 @@ const CONFIG = Object.assign({
   artiste: "", studio: "", insta: "", reserver: "", importClient: false,
   mediapipe: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
   modelePose: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
-  modeleMain: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+  modeleMain: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+  modelePeau: "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite"
 }, window.FLASH_CONFIG || {});
 
 const $ = id => document.getElementById(id);
@@ -184,7 +185,8 @@ function cover(si) {
 const ZONES = {
   'avant-bras-d': { nom: 'Avant-bras droit', a: 14, b: 16, k: .17 }, 'avant-bras-g': { nom: 'Avant-bras gauche', a: 13, b: 15, k: .17 },
   'bras-d': { nom: 'Bras droit', a: 12, b: 14, k: .2 }, 'bras-g': { nom: 'Bras gauche', a: 11, b: 13, k: .2 },
-  'main-d': { nom: 'Main droite', a: 16, b: 20, k: .35 }, 'main-g': { nom: 'Main gauche', a: 15, b: 19, k: .35 },
+  'main-d': { nom: 'Main droite', a: 16, b: 20, k: .5, main: true }, 'main-g': { nom: 'Main gauche', a: 15, b: 19, k: .5, main: true },
+  'main-gp': { nom: 'Dos de la main', gp: true, main: true }, 'avant-bras-gp': { nom: 'Poignet / avant-bras', gp: true },
   'torse': { nom: 'Torse / dos', torse: true },
   'cuisse-d': { nom: 'Cuisse droite', a: 24, b: 26, k: .24 }, 'cuisse-g': { nom: 'Cuisse gauche', a: 23, b: 25, k: .24 },
   'mollet-d': { nom: 'Mollet droit', a: 26, b: 28, k: .18 }, 'mollet-g': { nom: 'Mollet gauche', a: 25, b: 27, k: .18 }
@@ -214,26 +216,32 @@ function onPose(lm, si, t) {
   poseSeen = t;
 }
 function onHand(lm, si, t) {
-  const m = mapper(si), s0 = m(lm[0]), s9 = m(lm[9]);
-  if (!handF.length) handF = [new OE(), new OE(), new OE(), new OE()];
-  const P0 = { x: handF[0].f(s0.x, t), y: handF[0 + 1].f(s0.y, t) }, P9 = { x: handF[2].f(s9.x, t), y: handF[3].f(s9.y, t) };
-  const L = Math.hypot(P0.x - P9.x, P0.y - P9.y); if (L < 8) return;
-  handA = { x: P0.x, y: P0.y, ang: Math.atan2(P0.y - P9.y, P0.x - P9.x) + Math.PI / 2, L, R: .42 * L };
+  const m = mapper(si);
+  handA = [0, 5, 9, 17].map((i, k) => {
+    const p = m(lm[i]), f = handF[k] || (handF[k] = [new OE(), new OE()]);
+    return { x: f[0].f(p.x, t), y: f[1].f(p.y, t), v: 1 };
+  });
   handSeen = t;
 }
 function zoneAnchor(id) {
-  if (id === 'gros-plan') return fresh(handSeen) ? handA : null;
-  if (!P || !fresh(poseSeen)) return null;
-  const z = ZONES[id]; let A, B, R;
-  if (z.torse) {
+  const z = ZONES[id]; let A, B, R, Wd;
+  if (z.gp) { // gros plan : repères de la main
+    if (!handA || !fresh(handSeen)) return null;
+    const [w, i5, m9, p17] = handA, L = Math.hypot(m9.x - w.x, m9.y - w.y), pw = Math.hypot(p17.x - i5.x, p17.y - i5.y);
+    if (L < 12) return null;
+    if (z.main) { A = w; B = m9; R = pw * 1.1; Wd = pw * .95; }
+    else { A = { x: w.x + (w.x - m9.x) * 1.8, y: w.y + (w.y - m9.y) * 1.8 }; B = w; R = .42 * L; }
+  } else if (!P || !fresh(poseSeen)) return null;
+  else if (z.torse) {
     const s1 = P[11], s2 = P[12]; if (!ok(s1) || !ok(s2)) return null;
     A = mid(s1, s2); const sw = Math.hypot(s2.x - s1.x, s2.y - s1.y);
     if (ok(P[23]) && ok(P[24])) B = mid(P[23], P[24]);
     else { let nx = -(s2.y - s1.y), ny = s2.x - s1.x; if (ny < 0) { nx = -nx; ny = -ny; } const n = Math.hypot(nx, ny) || 1; B = { x: A.x + nx / n * sw * 1.3, y: A.y + ny / n * sw * 1.3 }; }
     R = .55 * sw;
-  } else { A = P[z.a]; B = P[z.b]; if (!ok(A) || !ok(B)) return null; }
+  } else { A = P[z.a]; B = P[z.b]; if (!ok(A) || !ok(B)) return null; if (z.main) { const pw = Math.hypot(P[z.a + 2].x - P[z.a + 6].x, P[z.a + 2].y - P[z.a + 6].y); Wd = Math.max(pw, .5 * Math.hypot(B.x - A.x, B.y - A.y)); } }
   const L = Math.hypot(B.x - A.x, B.y - A.y); if (L < 10) return null;
-  return { x: A.x, y: A.y, ang: Math.atan2(A.y - B.y, A.x - B.x) + Math.PI / 2, L, R: R || z.k * L, A, B, torse: !!z.torse };
+  R = R || z.k * L;
+  return { x: A.x, y: A.y, ang: Math.atan2(A.y - B.y, A.x - B.x) + Math.PI / 2, L, R, A, B, torse: !!z.torse, main: !!z.main, fitW: Wd || 1.7 * R };
 }
 function segScore(p, an) {
   const dx = an.B.x - an.A.x, dy = an.B.y - an.A.y, l2 = dx * dx + dy * dy || 1;
@@ -251,19 +259,19 @@ function attach(initial) {
     if (changed && tat.img) fit(an);
     toLocal(an); syncSliders(); lastAnchor = an; return;
   }
-  if (fresh(handSeen)) {
-    zone = 'gros-plan';
-    if (initial) { local = { x: 0, y: -1.7, r: 0, s: 1.25 }; fromLocal(handA); } else toLocal(handA);
-    lastAnchor = handA;
-  }
 }
-// oriente le flash dans l'axe du membre et l'ajuste à sa taille
+// ajuste le flash à la zone : il doit tenir dans la peau visible (largeur × longueur du membre),
+// dans le sens où il est le plus grand, haut du dessin vers la main pour bras et mains, vers la tête ailleurs
 function fit(an) {
-  const ar = tat.img.width / tat.img.height, long = Math.max(ar, 1 / ar);
-  let short = 1.7 * an.R, len = short * long;
-  if (len > .85 * an.L) { short *= .85 * an.L / len; len = .85 * an.L; }
-  tat.r = an.ang + (ar > 1 && !an.torse ? Math.PI / 2 : 0);
-  tat.s = an.torse ? Math.min(2 * an.R, .8 * an.L * ar) : (ar > 1 ? len : short);
+  const ar = tat.img.width / tat.img.height;
+  const across = an.main ? an.fitW : an.torse ? 1.7 * an.R : 1.5 * an.R;   // largeur de peau visible
+  const along = (an.main ? .9 : an.torse ? .75 : .8) * an.L;                // longueur utilisable
+  const wStraight = Math.min(across, along * ar);   // dessin droit : sa largeur en travers du membre
+  const wTurned = Math.min(along, across * ar);     // dessin tourné : sa largeur le long du membre
+  const turned = wTurned > wStraight * 1.15;
+  const distal = an.main || /avant-bras/.test(zone);
+  tat.s = (turned ? wTurned : wStraight) * .92;
+  tat.r = an.ang + (turned ? Math.PI / 2 : 0) + (distal && !turned ? Math.PI : 0);
 }
 function toLocal(an) {
   if (!an) return;
@@ -284,35 +292,42 @@ function updateAnchor() {
 }
 const tracking = () => !!anchor;
 
-/* ---------- Détourage du corps (masque de segmentation) ---------- */
-const mc = document.createElement('canvas'), mctx = mc.getContext('2d'); let mImg = null, maskOK = false;
-function storeMask(m) {
-  const w = m.width, h = m.height, f = m.getAsFloat32Array();
+/* ---------- Détourage de la peau (segmentation : l'encre ne va que sur la peau) ---------- */
+const mc = document.createElement('canvas'), mctx = mc.getContext('2d'); let mImg = null, maskOK = false, seg = null;
+function storeSkin(m) {
+  const w = m.width, h = m.height, c = m.getAsUint8Array();
   if (mc.width !== w || mc.height !== h || !mImg) { mc.width = w; mc.height = h; mImg = mctx.createImageData(w, h); }
   const d = mImg.data;
-  for (let i = 0, j = 3; i < f.length; i++, j += 4) { const a = (f[i] - .3) * 2.5; d[j] = a <= 0 ? 0 : a >= 1 ? 255 : a * 255 | 0; }
-  mctx.putImageData(mImg, 0, 0); maskOK = true;
+  for (let i = 0, j = 3; i < c.length; i++, j += 4) d[j] = (c[i] === 2 || c[i] === 3) ? 255 : 0; // 2 peau du corps, 3 peau du visage
+  let n = 0; for (let i = 0; i < c.length; i++) if (c[i] === 2 || c[i] === 3) n++;
+  mctx.putImageData(mImg, 0, 0); maskOK = n > c.length * .01; // pas de peau vue : on ne découpe pas
 }
 
 function detect(si) {
-  if (!trackOn || !si || (!pl && !hl)) return;
+  if (!trackOn || !si || (!pl && !hl && !seg)) return;
   if (si.el === vid) { if (frozen || vid.currentTime === lastVT) return; lastVT = vid.currentTime; }
   else if (si.el.__done) return;
-  const t = performance.now(), photo = si.el !== vid;
+  const t = performance.now(), photo = si.el !== vid, n = frameN++;
   try {
-    const usePose = pl && (photo || !hl || performance.now() - poseSeen < 800 || frameN % 2 === 0);
+    // une image sur deux : la peau ; l'autre : le corps ou la main
+    if (seg && (photo || n % 2 === 1)) {
+      const r = seg.segmentForVideo(si.el, t);
+      if (r.categoryMask) storeSkin(r.categoryMask);
+      if (r.close) r.close();
+      if (!photo) return;
+    }
     let found = false;
-    if (usePose) {
-      const r = pl.detectForVideo(si.el, t);
-      if (r.landmarks && r.landmarks[0]) { onPose(r.landmarks[0], si, t); found = true; if (r.segmentationMasks && r.segmentationMasks[0]) storeMask(r.segmentationMasks[0]); }
+    const handClose = fresh(handSeen) && !fresh(poseSeen);
+    if (pl && (photo || !hl || !handClose || n % 4 === 0)) {
+      const r = pl.detectForVideo(si.el, t + 1);
+      if (r.landmarks && r.landmarks[0]) { onPose(r.landmarks[0], si, t); found = true; }
       if (r.close) r.close();
     }
-    if (hl && (!usePose || (photo && !found))) {
-      const r = hl.detectForVideo(si.el, t + 1);
+    if (hl && (photo || !found || fresh(handSeen))) {
+      const r = hl.detectForVideo(si.el, t + 2);
       if (r.landmarks && r.landmarks[0]) onHand(r.landmarks[0], si, t);
     }
   } catch (e) {}
-  frameN++;
   if (photo) si.el.__done = true;
 }
 
@@ -348,9 +363,9 @@ function drawFlash(withBox) {
     }
     fctx.rotate(armAng); fctx.drawImage(wc, -D / 2, -D / 2, D, D);
   }
-  // détourage : l'encre ne déborde pas du corps
+  // détourage : l'encre ne se pose que sur la peau
   const si = srcInfo();
-  if (an && zone && zone !== 'gros-plan' && maskOK && si) {
+  if (trackOn && maskOK && si) {
     const k = Math.max(W / si.w, H / si.h) * dpr, mw = si.w * k, mh = si.h * k;
     fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'destination-in';
     if (si.m) { fctx.translate(fl.width, 0); fctx.scale(-1, 1); }
@@ -383,9 +398,9 @@ function setStatus(cls, txt) {
 function updateStatus() {
   if (!$('start').hidden) return;
   if (!trackOn) return setStatus('', 'Suivi coupé : place le flash à la main');
-  if (!pl && !hl) return setStatus('wait', hlState);
+  if (!pl && !hl && !seg) return setStatus('wait', hlState);
   if (frozen && lastAnchor) return setStatus('ok', 'Image figée : ajuste à deux doigts');
-  if (anchor) return setStatus('ok', 'Accroché : ' + (zone === 'gros-plan' ? 'main / poignet' : ZONES[zone].nom));
+  if (anchor) return setStatus('ok', 'Accroché : ' + ZONES[zone].nom);
   if (zone) return setStatus('wait', 'Zone perdue : recadre le corps');
   setStatus('wait', 'Cadre le corps ou la main');
 }
@@ -439,13 +454,15 @@ function initTracking() {
         const o = d => ({ baseOptions: { modelAssetPath: path, delegate: d }, runningMode: 'VIDEO', ...extra });
         try { return await Cls.createFromOptions(fs, o('GPU')); } catch (e) { return await Cls.createFromOptions(fs, o('CPU')); }
       };
-      const [p, h] = await Promise.allSettled([
-        mk(V.PoseLandmarker, CONFIG.modelePose, { numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 }),
-        mk(V.HandLandmarker, CONFIG.modeleMain, { numHands: 1, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 })
+      const [p, h, s3] = await Promise.allSettled([
+        mk(V.PoseLandmarker, CONFIG.modelePose, { numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 }),
+        mk(V.HandLandmarker, CONFIG.modeleMain, { numHands: 1, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 }),
+        mk(V.ImageSegmenter, CONFIG.modelePeau, { outputCategoryMask: true, outputConfidenceMasks: false })
       ]);
+      if (s3.status === 'fulfilled') seg = s3.value;
       if (p.status === 'fulfilled') pl = p.value;
       if (h.status === 'fulfilled') hl = h.value;
-      if (!pl && !hl) throw new Error('aucun moteur');
+      if (!pl && !hl && !seg) throw new Error('aucun moteur');
       if (bg) bg.__done = false;
     } catch (e) {
       hlState = 'Suivi indisponible : place le flash à la main';
